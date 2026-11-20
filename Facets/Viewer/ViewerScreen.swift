@@ -269,6 +269,8 @@ struct ViewerScreen: View {
                     .doneButton { choosingPrinter = false }
             }
             .presentationDetents([.medium, .large])
+            // Solid: through the glass, the model behind smeared across the list (iPad).
+            .presentationBackground(Color.groupedBackground)
             .sheetSize()
         }
         .onChange(of: settings.bedID) { _, id in
@@ -851,10 +853,11 @@ struct ViewerScreen: View {
         return min(max(canvasSpan.maxX - inspectorMinX, 0) / canvasSpan.width, 0.6)
     }
 
-    /// On iPhone the info sheet's medium detent covers the lower half; keep the model
-    /// in view above it so hiding an object shows what changed.
+    /// On iPhone a half-height sheet covers the lower half; keep the model in view above
+    /// it, so hiding an object (Info) or picking a printer shows what changed.
     private var obscuredBySheet: CGFloat {
-        showingInfo && infoDetent == .medium && sizeClass == .compact ? 0.5 : 0
+        guard sizeClass == .compact else { return 0 }
+        return showingInfo && infoDetent == .medium || choosingPrinter ? 0.5 : 0
     }
 
     /// Teach the gestures in two short beats across the first models opened: drag and
