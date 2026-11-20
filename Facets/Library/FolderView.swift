@@ -114,7 +114,7 @@ struct FolderView: View {
             // files from elsewhere.
             .overlay { PageDropOutline(isTargeted: dropTargeted && dropFolder == nil && !parentTargeted && !localDrag, edge: pickerEdge) }
             .coordinateSpace(.named(PageDropOutline.page))
-            .overlay(alignment: .top) { parentDropTarget }
+            .overlay(alignment: .bottom) { parentDropTarget }
             .animation(Motion.animation(Motion.standard, reduceMotion: reduceMotion), value: dropTargeted || dropFolder != nil || parentTargeted)
             // The new-user tour, a card at a time above the tab bar.
             .overlay(alignment: .bottom) {
@@ -511,7 +511,8 @@ struct FolderView: View {
         return folder.deletingLastPathComponent()
     }
 
-    /// While something is dragged over a subfolder, a chip at the top takes it up a
+    /// While something is dragged over a subfolder, a chip floating at the bottom, clear
+    /// of the cards (at the top it covered the first row on an iPad mini), takes it up a
     /// level: the way out that a folder card gives the way in.
     @ViewBuilder
     private var parentDropTarget: some View {
@@ -526,8 +527,10 @@ struct FolderView: View {
                 .onDrop(of: Self.dropTypes, isTargeted: $parentTargeted) { providers in
                     acceptDrop(providers, into: parent)
                 }
-                .padding(.top, Spacing.sm)
-                .transition(Motion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion))
+                // Where the library's tips float: above the tab bar, off an active fold.
+                .padding(.bottom, Spacing.md)
+                .clearOfFold()
+                .transition(Motion.transition(.opacity.combined(with: .move(edge: .bottom)), reduceMotion: reduceMotion))
                 .accessibilityHidden(true)
         }
     }
