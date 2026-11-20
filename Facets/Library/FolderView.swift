@@ -110,6 +110,7 @@ struct FolderView: View {
                 !isBrowsing && acceptDrop(providers, into: folder)
             }
             .tracksLocalDrag($localDrag)
+            .movesLocalDrops()
             // A card dragged from this page can't drop on it: outline the page only for
             // files from elsewhere.
             .overlay { PageDropOutline(isTargeted: dropTargeted && dropFolder == nil && !parentTargeted && !localDrag, edge: pickerEdge) }
@@ -527,6 +528,7 @@ struct FolderView: View {
                 .onDrop(of: Self.dropTypes, isTargeted: $parentTargeted) { providers in
                     acceptDrop(providers, into: parent)
                 }
+                .movesLocalDrops()
                 // Where the library's tips float: above the tab bar, off an active fold.
                 .padding(.bottom, Spacing.md)
                 .clearOfFold()
@@ -545,6 +547,7 @@ struct FolderView: View {
             })) { providers in
                 acceptDrop(providers, into: item.url)
             }
+            .movesLocalDrops()
         } else {
             view
         }

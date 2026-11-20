@@ -59,6 +59,19 @@ extension View {
 }
 
 extension View {
+    /// A drop target that moves the library's own cards says so: the drag shows no copy
+    /// "+" when it began in Facets (it moves; see `FileLibrary.dropMoves`). Files from
+    /// elsewhere are still copies. iOS 26 can't tell, so it keeps the system's badge.
+    @ViewBuilder
+    func movesLocalDrops() -> some View {
+        if #available(iOS 27, macOS 26, *) {
+            // shortcut: a card dragged from a Browse location in another window also reads as a move, though it's copied in; rare, until drags carry their source.
+            dropConfiguration { DropConfiguration(operation: $0.localSession != nil ? .move : .copy) }
+        } else {
+            self
+        }
+    }
+
     /// Whether the drag over this view began inside Facets. On iOS that's a card from
     /// the folder on screen. Always false before iOS 27, which can't tell.
     @ViewBuilder
