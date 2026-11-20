@@ -63,14 +63,15 @@ failed=()
 # Screens: "name|SETTING=value ...", using the app's DEBUG launch settings (listed in
 # FacetsApp.swift). On a simulator the first library screen puts the sample in an
 # empty library, so the library, Search and Move have a model to show. Tips stay
-# off (FACETS_TIPS=0) except on the tip screens, which show the next tip of the
-# tour not yet seen on that device.
+# off (FACETS_TIPS=0) except on the tip screens, which reset the tour on a simulator
+# (FACETS_TIPS=reset) so they show its first tip. Move runs before Browse: Browse
+# saves its section, and the next launch could still open on it.
 viewer="FACETS_OPEN=sample FACETS_TIPS=0"
 ios_screens=(
     "library|FACETS_TAB=library FACETS_SAMPLE=library FACETS_TIPS=0"
-    "library-tip|FACETS_TAB=library"
-    "browse|FACETS_TAB=browse FACETS_TIPS=0"
+    "library-tip|FACETS_TAB=library FACETS_TIPS=reset"
     "move-sheet|FACETS_TAB=library FACETS_SAMPLE=library FACETS_SHEET=move FACETS_TIPS=0"
+    "browse|FACETS_TAB=browse FACETS_TIPS=0"
     "recents|FACETS_TAB=recents FACETS_TIPS=0"
     "search|FACETS_TAB=search FACETS_TIPS=0"
     "settings|FACETS_TAB=settings FACETS_TIPS=0"
@@ -80,7 +81,7 @@ ios_screens=(
     "viewer|$viewer FACETS_BED=bambu-a1"
     "viewer-no-printer|$viewer FACETS_BED=none"
     "viewer-too-small|$viewer FACETS_BED=bambu-a1mini"
-    "viewer-tip|FACETS_OPEN=sample FACETS_BED=bambu-a1"
+    "viewer-tip|FACETS_OPEN=sample FACETS_BED=bambu-a1 FACETS_TIPS=reset"
     "viewer-info|$viewer FACETS_BED=bambu-a1 FACETS_INFO=1"
     "viewer-measure|$viewer FACETS_BED=bambu-a1 FACETS_TOOL=measure"
     "viewer-lay-flat|$viewer FACETS_BED=bambu-a1 FACETS_TOOL=layFlat"
@@ -113,7 +114,7 @@ mac_screens=(
 )
 
 mkdir -p "$TOOLS"
-for tool in contact-sheet window-ids; do
+for tool in contact-sheet window-ids capture-app; do
     [[ "$TOOLS/$tool" -nt scripts/sweep/$tool.swift ]] || swiftc -O -o "$TOOLS/$tool" scripts/sweep/$tool.swift
 done
 
@@ -235,8 +236,11 @@ sweep_mac() {
                 echo "mac $appearance $screen: no window found" >&2
             elif screencapture -l "$id" -x -o "$OUT/mac/$appearance/$(printf %02d $n)-$screen.png"; then
                 echo "mac $appearance $screen"
+            elif [[ -n "${windows[2]}" ]] && "$TOOLS/capture-app" "$mac_pid" "${windows[2]%%$'\t'*}" "$OUT/mac/$appearance/$(printf %02d $n)-$screen.png"; then
+                # The front window was a sheet: the window under it, sheet included.
+                echo "mac $appearance $screen (with its sheet)"
             else
-                echo "mac $appearance $screen: window $id couldn't be captured (on another Space?)" >&2
+                echo "mac $appearance $screen: window $id couldn't be captured (on another Space? A sheet needs Screen Recording permission for capture-app, from the app running this script)" >&2
             fi
             # Only the copy this script started.
             kill "$mac_pid" 2>/dev/null || true

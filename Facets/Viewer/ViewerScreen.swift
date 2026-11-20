@@ -269,8 +269,6 @@ struct ViewerScreen: View {
                     .doneButton { choosingPrinter = false }
             }
             .presentationDetents([.medium, .large])
-            // Solid: through the glass, the model behind smeared across the list (iPad).
-            .presentationBackground(Color.groupedBackground)
             .sheetSize()
         }
         .onChange(of: settings.bedID) { _, id in

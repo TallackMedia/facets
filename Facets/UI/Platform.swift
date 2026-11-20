@@ -154,7 +154,9 @@ extension View {
             .frame(minWidth: Size.macSheetWidth.min, idealWidth: Size.macSheetWidth.ideal, maxWidth: Size.macSheetWidth.max,
                    minHeight: Size.macSheetHeight.min, idealHeight: Size.macSheetHeight.ideal, maxHeight: Size.macSheetHeight.max)
         #else
-        self
+        // Solid, not glass: a model or a card behind showed through as a coloured
+        // smear under the rows (the Printer Bed and Move sheets, 20 Nov sweep).
+        presentationBackground(Color.groupedBackground)
         #endif
     }
 
