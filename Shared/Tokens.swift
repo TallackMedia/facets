@@ -150,6 +150,11 @@ enum Motion {
     /// Words changing in place (Lay Flat's hint line). A fade, so it stays under Reduce Motion.
     static let crossfade = Animation.easeInOut(duration: 0.2)
 
+    /// Quick Look's picture giving way to the model (UIKit and AppKit, in seconds).
+    static let handoff: Double = 0.2
+    /// How long Quick Look waits for the system's thumbnail before showing "Loading…" instead.
+    static let thumbnailWait = Duration.milliseconds(300)
+
     /// The gesture hint waits for the model to appear, then stays this long.
     static let hintDelay = Duration.seconds(0.6)
     static let hintShown = Duration.seconds(6)
