@@ -152,6 +152,8 @@ enum Motion {
 
     /// Quick Look's picture giving way to the model (UIKit and AppKit, in seconds).
     static let handoff: Double = 0.2
+    /// How long a load runs before "Opening…" shows, so a quick one never flashes it.
+    static let spinnerDelay = Duration.milliseconds(400)
     /// How long Quick Look waits for the system's thumbnail before showing "Loading…" instead.
     static let thumbnailWait = Duration.milliseconds(300)
 

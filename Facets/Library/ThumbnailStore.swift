@@ -19,6 +19,8 @@ import UniformTypeIdentifiers
 /// another device drew.
 actor ThumbnailStore {
     static let shared = ThumbnailStore()
+    /// The picture sizes kept, largest first (`ModelThumbnail.pixelSize` picks one).
+    static let sizes = [512, 256, 128]
 
     // NSCache is thread-safe; read without hopping onto the actor.
     nonisolated(unsafe) private let memory = NSCache<NSString, PlatformImage>()

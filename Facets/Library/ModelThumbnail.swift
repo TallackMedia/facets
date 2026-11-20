@@ -99,7 +99,7 @@ struct ModelThumbnail: View {
     /// Rounded up to a few fixed sizes so list and grid share cache entries.
     static func pixelSize(for size: CGSize, scale: CGFloat) -> Int {
         let wanted = Int(max(size.width, size.height) * scale)
-        return [128, 256, 512].first { $0 >= wanted } ?? 512
+        return ThumbnailStore.sizes.reversed().first { $0 >= wanted } ?? ThumbnailStore.sizes[0]
     }
 }
 

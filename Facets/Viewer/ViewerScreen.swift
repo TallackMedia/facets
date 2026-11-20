@@ -45,6 +45,11 @@ struct ViewerScreen: View {
     @State private var choosingPrinter = false
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var fileSize: Int64?
+    /// The library's picture of the model, shown where the model will be while it loads:
+    /// the card the viewer zoomed from stays put, and the model fades in over it.
+    @State private var placeholder: PlatformImage?
+    /// "Opening…" waits a moment, so a quick load (or the picture arriving) never flashes it.
+    @State private var showsSpinner = false
     @State private var isAccessing = false
     @State private var isSaved = false
     @State private var saveError: String?
@@ -100,14 +105,35 @@ struct ViewerScreen: View {
         lifecycle(NavigationStack { viewerStage })
     }
 
+    /// The library's picture while the model loads, at the size the model will be
+    /// framed at (`ModelCanvasView.fill` against the picture's `ModelSnapshotter.fill`).
+    @ViewBuilder
+    private var loadingPicture: some View {
+        if let placeholder {
+            GeometryReader { geometry in
+                let side = min(geometry.size.width, geometry.size.height) * CGFloat(ModelCanvasView.defaultFill / ModelSnapshotter.fill)
+                Image(platformImage: placeholder)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: side, height: side)
+                    .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
     /// The model, its chips and panels, and the toolbar.
     private var viewerStage: some View {
         ZStack {
             ViewerBackground(pureBlack: settings.pureBlack)
             switch phase {
             case .loading:
-                ProgressView("Opening \(displayName)…")
-                    .glassCard(padding: CardPadding.loading, cornerRadius: Radius.overlay, maxWidth: nil, margin: 0)
+                if placeholder == nil, showsSpinner {
+                    ProgressView("Opening \(displayName)…")
+                        .glassCard(padding: CardPadding.loading, cornerRadius: Radius.overlay, maxWidth: nil, margin: 0)
+                }
             case .failed(let error):
                 ContentUnavailableView {
                     Label(error.title, systemImage: Symbol.failed)
@@ -156,6 +182,7 @@ struct ViewerScreen: View {
                     .accessibilityHint("Swipe up or down to turn the model or change the view.")
             }
         }
+        .overlay { loadingPicture }
         .overlay(alignment: .top) { topOverlay.clearOfFold() }
         .animation(Motion.animation(Motion.panel, reduceMotion: reduceMotion), value: unitSuggestions)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewHeight = max($0, 1) }
@@ -192,6 +219,10 @@ struct ViewerScreen: View {
         content
         .onChange(of: appearance.plateID) { announceFit() }
         .task { await load() }
+        .task {
+            try? await Task.sleep(for: Motion.spinnerDelay)
+            showsSpinner = true
+        }
         .onDisappear {
             if isAccessing {
                 file.url.stopAccessingSecurityScopedResource()
@@ -889,8 +920,15 @@ struct ViewerScreen: View {
         if file.isExternal, !isAccessing {
             isAccessing = url.startAccessingSecurityScopedResource() // rule-ok: held while the viewer shows the file; stopped when it closes
         }
-        let values = try? url.resourceValues(forKeys: [.fileSizeKey, .ubiquitousItemDownloadingStatusKey])
+        let values = try? url.resourceValues(forKeys: [.fileSizeKey, .ubiquitousItemDownloadingStatusKey, .contentModificationDateKey])
         fileSize = values?.fileSize.map(Int64.init)
+        if placeholder == nil {
+            let look = ThumbnailStore.Look(colorHex: settings.colorHex, usesFileColors: settings.usesFileColors)
+            // The biggest the library has; the grid keeps a smaller one on a phone.
+            for pixels in ThumbnailStore.sizes where placeholder == nil {
+                placeholder = await ThumbnailStore.shared.local(for: url, size: fileSize, modified: values?.contentModificationDate, pixelSize: pixels, look: look)
+            }
+        }
         let wasInCloud = values?.ubiquitousItemDownloadingStatus.map { !ICloudFile.isDownloaded(status: $0) } ?? false
         recents.record(file)
         do {
@@ -901,6 +939,7 @@ struct ViewerScreen: View {
             appearance.plateID = model.plates.first?.id
             original = model
             phase = .loaded(model)
+            withAnimation(Motion.animation(Motion.crossfade, reduceMotion: reduceMotion)) { placeholder = nil }
             // Reading it downloaded it; open folders list it again so its cloud badge
             // goes. (A download leaves the folder's own entries alone on the Mac, so
             // the folder watcher doesn't see it.)
@@ -918,6 +957,7 @@ struct ViewerScreen: View {
             if ProcessInfo.processInfo.environment["FACETS_SHEET"] == "printers" { choosingPrinter = true }
             #endif
         } catch {
+            placeholder = nil
             phase = .failed(FriendlyError(opening: error))
         }
     }

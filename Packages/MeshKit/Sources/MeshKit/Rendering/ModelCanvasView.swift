@@ -77,7 +77,9 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
     /// How much of the view a framed model spans. The viewer leaves room round it for
     /// its controls; Quick Look uses the thumbnail's (`ModelSnapshotter.fill`), so the
     /// model takes over from the picture the system zooms up at the same size.
-    public var fill: Float = 0.72
+    public var fill: Float = ModelCanvasView.defaultFill
+    /// The viewer's: room round the model for its controls.
+    public static let defaultFill: Float = 0.72
     /// Whether framing centres the model's outline on screen, as thumbnails do (Quick
     /// Look, taking over from the system's picture). The viewer keeps the camera's target.
     public var recenters = false
