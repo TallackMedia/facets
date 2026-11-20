@@ -158,6 +158,16 @@ extension View {
         #endif
     }
 
+    /// A row in a list of choices (a printer, a folder), tapped as a whole. In a Mac
+    /// grouped form a button draws as a bordered push button; a choice is a plain row.
+    func choiceRow() -> some View {
+        #if os(macOS)
+        buttonStyle(.plain)
+        #else
+        self
+        #endif
+    }
+
     /// The number pad for measurements on iPhone and iPad.
     func decimalKeyboard() -> some View {
         #if os(iOS)

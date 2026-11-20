@@ -276,6 +276,7 @@ Two tests keep this honest (see [docs/consistency.md](docs/consistency.md)): `So
 | A confirmation | `ToastCenter.show` / `warn` with `.toastHost()` (`aboveBottomToolbar:` in the iOS viewer) (`Toasts.swift`) | A clearance worked out in a screen |
 | A failed action | `.errorAlert(...)` with a title naming the action (`Alerts.swift`) | The system's error sentence; `Button("OK")` by hand |
 | A rename | `.renameAlert(...)` | An alert with a text field by hand |
+| A row in a list of choices, tapped as a whole | `.choiceRow()` (`Platform.swift`): plain on the Mac | A bordered push button per row in a Mac form |
 | Asking before a delete or clear | `.confirmAlert(...)`, a centred alert (`Alerts.swift`) | `.confirmationDialog`, which on iPhone and iPad points at whatever it's attached to |
 | An alert or dialog shown while an optional is set | `.isPresent` | `Binding(get: { x != nil } …)` by hand |
 | A row or card action (Delete, Rename, Remove, Restore) | `RowAction` (`RowActions.swift`) | A button with its own title, symbol or role |

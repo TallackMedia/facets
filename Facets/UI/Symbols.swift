@@ -10,6 +10,8 @@ enum Symbol {
     static let recents = "clock"
     /// Settings, everywhere (the tab, the Mac sidebar's gear).
     static let settings = "gearshape"
+    /// The Mac Settings window's Printer tab: a build plate's grid.
+    static let printerBed = "square.grid.3x3"
     static let search = "magnifyingglass"
     static let folder = "folder"
     /// The large glyph on a folder tile.

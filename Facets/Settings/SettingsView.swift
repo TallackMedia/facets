@@ -24,8 +24,9 @@ struct SettingsView: View {
         #endif
     }
     @State private var cacheSize: Int64?
-    #if DEBUG
-    /// FACETS_PAGE=recentlyDeleted|printerBed|about opens that page of Settings.
+    #if DEBUG && os(iOS)
+    /// FACETS_PAGE=recentlyDeleted|printerBed|about opens that page of Settings (the
+    /// Mac opens that tab instead: SettingsWindow).
     @State private var debugPage = ProcessInfo.processInfo.environment["FACETS_PAGE"]
     #endif
 
@@ -68,11 +69,16 @@ struct SettingsView: View {
                 Section {
                     Toggle("Check Fit Against a Printer", isOn: $settings.checksFit.animation())
                     if settings.checksFit {
+                        #if os(iOS)
                         NavigationLink {
                             PrinterBedPicker()
                         } label: {
                             LabeledContent("Printer Bed", value: settings.bed?.title ?? String(localized: "None"))
                         }
+                        #else
+                        // The Mac picks it in the window's Printer tab (SettingsWindow).
+                        LabeledContent("Printer Bed", value: settings.bed?.title ?? String(localized: "None"))
+                        #endif
                     }
                 } header: {
                     Text("Printer")
@@ -105,11 +111,13 @@ struct SettingsView: View {
                         Text("Download Small Models for Previews")
                         Text("In Browse locations, models under 5 MB that are only in the cloud download once so their pictures show. Opening a model always downloads it.")
                     }
+                    #if os(iOS)
                     NavigationLink {
                         RecentlyDeletedView()
                     } label: {
                         Label("Recently Deleted", systemImage: Symbol.recentlyDeleted)
                     }
+                    #endif
                     Button("Clear Thumbnail Cache") {
                         Task {
                             await ThumbnailStore.shared.clear()
@@ -134,11 +142,13 @@ struct SettingsView: View {
                     Link(destination: AppInfo.sourceURL) {
                         Label("Source Code on GitHub", systemImage: Symbol.sourceCode)
                     }
+                    #if os(iOS)
                     NavigationLink {
                         AboutView()
                     } label: {
                         Label("About Facets", systemImage: Symbol.about)
                     }
+                    #endif
                 } header: {
                     Text("About")
                 } footer: {
@@ -147,7 +157,7 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
             .task { cacheSize = await ThumbnailStore.shared.diskUsage() }
-            #if DEBUG
+            #if DEBUG && os(iOS)
             .navigationDestination(item: $debugPage) { page in
                 switch page {
                 case "recentlyDeleted": RecentlyDeletedView()
@@ -197,7 +207,7 @@ private struct ModelColorPicker: View {
     }
 }
 
-private struct AboutView: View {
+struct AboutView: View {
     @Environment(FileLibrary.self) private var library
 
     private static var summary: String {

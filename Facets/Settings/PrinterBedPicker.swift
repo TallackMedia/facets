@@ -88,6 +88,7 @@ struct PrinterBedPicker: View {
             }
             .contentShape(.rect)
         }
+        .choiceRow()
         .accessibilityAddTraits(settings.bedID == id ? .isSelected : [])
         .accessibilityValue(note?.text ?? "")
     }

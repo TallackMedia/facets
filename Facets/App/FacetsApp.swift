@@ -233,13 +233,32 @@ private struct OpenCommands: Commands {
 /// The Settings window, with a toast centre of its own for Recently Deleted.
 private struct SettingsWindow: View {
     @State private var toasts = ToastCenter()
+    /// Tabs across the top, as Mac Settings windows have: pushed pages put their back
+    /// button centred on a row of its own in this window.
+    @State private var page = SettingsWindow.initialPage
+
+    enum Page: String, Hashable { case general, printerBed, recentlyDeleted, about }
 
     var body: some View {
-        SettingsView()
-            .formStyle(.grouped)
-            .frame(minWidth: 460, idealWidth: 520, minHeight: 480, idealHeight: 640)
-            .toastHost()
-            .environment(toasts)
+        TabView(selection: $page) {
+            Tab("General", systemImage: Symbol.settings, value: Page.general) { SettingsView() }
+            Tab("Printer", systemImage: Symbol.printerBed, value: Page.printerBed) { PrinterBedPicker() }
+            Tab("Recently Deleted", systemImage: Symbol.recentlyDeleted, value: Page.recentlyDeleted) { RecentlyDeletedView() }
+            Tab("About", systemImage: Symbol.about, value: Page.about) { AboutView() }
+        }
+        .formStyle(.grouped)
+        .frame(minWidth: 460, idealWidth: 520, minHeight: 480, idealHeight: 640)
+        .toastHost()
+        .environment(toasts)
+    }
+
+    /// FACETS_PAGE=recentlyDeleted|printerBed|about opens that tab (debug builds).
+    private static var initialPage: Page {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["FACETS_PAGE"].flatMap(Page.init) ?? .general
+        #else
+        .general
+        #endif
     }
 }
 
