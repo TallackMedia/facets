@@ -76,3 +76,4 @@ around a piece, and every screen is looked at before a build goes out.
 | German "bewegen" (move physically) for moving files, which is "verschieben" | Build 26 | `scripts/check-strings.sh` |
 | Mac measure points drawn mirrored top to bottom (marker layers flipped on top of AppKit's own flip), so they showed far from the click and slid as the model turned | Owner, 22 Nov (macOS) | `MacMeasureTests.markerDrawsUnderTheClick` |
 | Mac clicks dropped when the pointer moved a point or two (counted as a drag, which also nudged the model) | Owner, 22 Nov (macOS) | `ModelCanvasView.clickSlop`; `MacMeasureTests.wobblyClickStillPicks` |
+| Mac measuring felt dead: a click waited out the double-click interval, and a second click in that time (or before a pick finished) cancelled the first | Owner, 22 Nov (macOS) | Clicks pick at once and picks run in order; double-click fits only with no tool open; `MacMeasureTests.quickClicksEachPick` |

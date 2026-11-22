@@ -36,24 +36,51 @@ import simd
         #expect(hypot(drawn.x - clicked.x, drawn.y - clicked.y) < 1)
     }
 
+    private func click(_ canvas: ModelCanvasView, at point: CGPoint, count: Int = 1, wobble: CGFloat = 0) {
+        let at = canvas.convert(point, to: nil)
+        func event(_ type: NSEvent.EventType, _ dx: CGFloat) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: NSPoint(x: at.x + dx, y: at.y), modifierFlags: [], timestamp: 0,
+                               windowNumber: canvas.window!.windowNumber, context: nil, eventNumber: 0, clickCount: count, pressure: 1)!
+        }
+        canvas.mouseDown(with: event(.leftMouseDown, 0))
+        if wobble > 0 { canvas.mouseDragged(with: event(.leftMouseDragged, wobble)) }
+        canvas.mouseUp(with: event(.leftMouseUp, wobble))
+    }
+
+    /// Waits for picks to come back (they run off the main thread), well under a click's interval.
+    private func picks(_ count: () -> Int, reach target: Int) async throws -> Bool {
+        for _ in 0..<50 where count() < target { try await Task.sleep(for: .milliseconds(10)) }
+        return count() == target
+    }
+
     /// A click that wobbles a couple of points is still a click, and doesn't turn the model.
     @Test func wobblyClickStillPicks() async throws {
         let canvas = try canvas()
         canvas.tool = .measure
-        var picked = false
-        canvas.onSurfaceTap = { _, _ in picked = true }
+        var picked = 0
+        canvas.onSurfaceTap = { _, _ in picked += 1 }
         let before = canvas.camera
-        let at = canvas.convert(CGPoint(x: 400, y: 300), to: nil)
-        func event(_ type: NSEvent.EventType, _ dx: CGFloat) -> NSEvent {
-            NSEvent.mouseEvent(with: type, location: NSPoint(x: at.x + dx, y: at.y), modifierFlags: [], timestamp: 0,
-                               windowNumber: canvas.window!.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
-        }
-        canvas.mouseDown(with: event(.leftMouseDown, 0))
-        canvas.mouseDragged(with: event(.leftMouseDragged, 2))
-        canvas.mouseUp(with: event(.leftMouseUp, 2))
+        click(canvas, at: CGPoint(x: 400, y: 300), wobble: 2)
         #expect(canvas.camera == before)
-        try await Task.sleep(for: .seconds(NSEvent.doubleClickInterval + 0.5))
-        #expect(picked)
+        #expect(try await picks({ picked }, reach: 1))
+    }
+
+    /// Clicks used to wait out the double-click interval, and a second click in that
+    /// time cancelled the first. Now each picks at once, in order; with a tool open a
+    /// double-click is two tool clicks, not a fit.
+    @Test func quickClicksEachPick() async throws {
+        let canvas = try canvas()
+        canvas.tool = .measure
+        var points: [SIMD3<Float>] = []
+        canvas.onSurfaceTap = { _, point in points.append(point) }
+        let before = canvas.camera
+        click(canvas, at: CGPoint(x: 380, y: 280))
+        click(canvas, at: CGPoint(x: 420, y: 320))
+        #expect(try await picks({ points.count }, reach: 2))
+        click(canvas, at: CGPoint(x: 420, y: 320), count: 2)
+        #expect(try await picks({ points.count }, reach: 3))
+        #expect(canvas.camera == before)
+        #expect(points[0] != points[1])
     }
 }
 #endif

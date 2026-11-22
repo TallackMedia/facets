@@ -487,22 +487,23 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
             }
             return nil
         }
-        // Cancelling the caller (a newer tap) stops the scan too.
-        return await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+        return await work.value
     }
 
     /// A tap or click at a point: picks a surface for the open tool.
     private func tapped(at location: CGPoint) {
         guard tool != .none else { return }
         let modelID = renderer?.model?.id
-        pickTask?.cancel()
+        // Each tap waits for the one before: a quick second point used to cancel the first (22 Nov).
+        let previous = pickTask
         pickTask = Task { @MainActor in
-            guard let hit = await surface(at: location), !Task.isCancelled, renderer?.model?.id == modelID else { return }
+            await previous?.value
+            guard let hit = await surface(at: location), renderer?.model?.id == modelID else { return }
             pick(hit, near: location)
         }
     }
 
-    /// The tap being resolved; a newer one replaces it.
+    /// The latest tap being resolved, after any before it.
     private var pickTask: Task<Void, Never>?
 
     private func pick(_ hit: SurfaceHit, near location: CGPoint) {
@@ -795,19 +796,15 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
         convert(event.locationInWindow, from: nil)
     }
 
-    /// A click waits out the double-click interval before it picks, so a double
-    /// click (fit) doesn't also drop a measuring point.
-    private var pendingClick: Task<Void, Never>?
-
     public override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
-        pendingClick?.cancel()
-        pendingClick = nil
         interrupt()
         dragStart = location(of: event)
         dragMoved = false
         panning = event.modifierFlags.contains(.option)
-        if event.clickCount == 2 {
+        // With a tool open every click is the tool's, picked at once; double-click
+        // fits only without one (owner's choice, 22 Nov: waiting made clicks feel dead).
+        if event.clickCount == 2, tool == .none {
             frameModel(animated: true)
             dragStart = nil
         }
@@ -831,13 +828,8 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
 
     public override func mouseUp(with event: NSEvent) {
         defer { dragStart = nil }
-        guard dragStart != nil, !dragMoved, event.clickCount == 1 else { return }
-        let point = location(of: event)
-        pendingClick = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
-            guard !Task.isCancelled else { return }
-            self?.tapped(at: point)
-        }
+        guard dragStart != nil, !dragMoved else { return }
+        tapped(at: location(of: event))
     }
 
     public override func rightMouseDown(with event: NSEvent) {
