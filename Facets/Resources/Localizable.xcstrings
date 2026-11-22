@@ -2028,7 +2028,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lege fest, wie die Bibliothek angezeigt und sortiert wird. Lege den Finger auf ein Modell, um es umzubenennen, zu bewegen oder zu teilen."
+            "value": "Lege fest, wie die Bibliothek angezeigt und sortiert wird. Lege den Finger auf ein Modell, um es umzubenennen, zu verschieben oder zu teilen."
           }
         },
         "es": {
@@ -2700,7 +2700,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bewegen fehlgeschlagen"
+            "value": "Verschieben fehlgeschlagen"
           }
         },
         "es": {
@@ -4886,6 +4886,35 @@
         }
       }
     },
+    "General": {
+      "comment": "Mac Settings tab: general options",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allgemein"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "General"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Général"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一般"
+          }
+        }
+      }
+    },
     "Gestures": {
       "localizations": {
         "de": {
@@ -5678,7 +5707,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sie wurde bewegt, umbenannt oder gelöscht, oder Facets hat keinen Zugriff mehr darauf."
+            "value": "Sie wurde verschoben, umbenannt oder gelöscht, oder Facets hat keinen Zugriff mehr darauf."
           }
         },
         "es": {
@@ -6494,7 +6523,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "„%@“ bewegen"
+            "value": "„%@“ verschieben"
           }
         },
         "es": {
@@ -6550,7 +6579,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bewegt oder gelöscht"
+            "value": "Verschoben oder gelöscht"
           }
         },
         "es": {
@@ -6578,7 +6607,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bewegen …"
+            "value": "Verschieben …"
           }
         },
         "es": {
@@ -9818,7 +9847,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der Ordner wurde bewegt oder gelöscht, oder Facets hat keinen Zugriff mehr darauf."
+            "value": "Der Ordner wurde verschoben oder gelöscht, oder Facets hat keinen Zugriff mehr darauf."
           }
         },
         "es": {
@@ -9846,7 +9875,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der Ordner wurde bewegt oder gelöscht, oder Facets hat keinen Zugriff mehr darauf. Füge ihn erneut hinzu."
+            "value": "Der Ordner wurde verschoben oder gelöscht, oder Facets hat keinen Zugriff mehr darauf. Füge ihn erneut hinzu."
           }
         },
         "es": {
@@ -10406,7 +10435,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Um die Bibliothek auf deinen Geräten zu teilen, melde dich bei iCloud an und aktiviere iCloud Drive für Facets. Die Modelle hier werden dann in iCloud Drive bewegt."
+            "value": "Um die Bibliothek auf deinen Geräten zu teilen, melde dich bei iCloud an und aktiviere iCloud Drive für Facets. Die Modelle hier werden dann in iCloud Drive verschoben."
           }
         },
         "es": {

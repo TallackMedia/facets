@@ -29,9 +29,10 @@ around a piece, and every screen is looked at before a build goes out.
 
 1. All tests: `xcodebuild -scheme FacetsMac -derivedDataPath .build/DerivedData test` and, after a MeshKit change, `swift test` in `Packages/MeshKit`.
 2. Both builds: the `Facets` scheme for iOS and `FacetsMac`.
-3. The sweep: `scripts/sweep.sh` (quit Facets on the Mac first, or run `scripts/sweep.sh iphone ipad`).
-4. Look at every contact sheet in `.build/sweep/`, comparing each screen with its neighbours. Fix what they show in one batch; confirm with at most one more sweep.
-5. `scripts/housekeeping.sh` once the round is done.
+3. Translations: `scripts/check-strings.sh` after both builds (new text and German wording).
+4. The sweep: `scripts/sweep.sh` (quit Facets on the Mac first, or run `scripts/sweep.sh iphone ipad`).
+5. Look at every contact sheet in `.build/sweep/`, comparing each screen with its neighbours. Fix what they show in one batch; confirm with at most one more sweep.
+6. `scripts/housekeeping.sh` once the round is done.
 
 ## Kinds of bug and their checks
 
@@ -71,3 +72,5 @@ around a piece, and every screen is looked at before a build goes out.
 | A smooth-scrolling mouse wheel or a Magic Mouse panned the Mac viewer instead of zooming | Build 21, Mac | `ModelCanvasView.scrollWheel`: only a scroll that starts with fingers on the trackpad (counted from its touches; a Magic Mouse sends none) pans; everything else zooms, whatever its deltas; `CanvasFramingTests.wheelAndMagicMouseZoomTrackpadPans` |
 | A folder's count never updating when a file arrived inside it from outside the app (the Finder, iCloud from another device): only the open folder was watched | Build 20 review | `FolderWatcher.subfolders(of:onChange:)`; a folder that can't be listed shows "Folder", not "0 items"; `FileLibraryTests.subfolderCountsFollowFilesArrivingInside` |
 | Library cards couldn't be dragged on iPhone and iPad (no moving onto a folder, no dragging a model out to Files or a slicer) | Owner, after build 20 | `.libraryDraggable(_:)` on every card and row, `LibraryDragItem` carrying the file and its URL; `SourceRulesTests.dragSourcesComeFromLibraryDraggable`. Open: on iOS a drag begun on a list row landed nowhere in the app, so iOS list rows don't drag yet (Move… there) |
+| New text left out of the string catalogs (command-line builds never add keys), so it shows in English everywhere: the Mac Settings "General" tab | Build 26 | `scripts/check-strings.sh` |
+| German "bewegen" (move physically) for moving files, which is "verschieben" | Build 26 | `scripts/check-strings.sh` |
