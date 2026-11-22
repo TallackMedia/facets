@@ -4,7 +4,7 @@ Drafts of the English (en-CA) listing in the app's other four languages, to add 
 next App Store version (1.2.2). No native speaker was available: they were proofed by
 model on 20 Nov 2026 and matched to the app's own terms (Platte/plateau/placa, Verlauf/履歴,
 Flach legen/面で置く). The Japanese tone is the main remaining risk. The app name stays "Facets: STL & 3MF Viewer" everywhere except where
-noted. What's New is written per version, so it isn't here.
+noted. What's New for 1.2.2 is at the end; later versions get their own.
 
 Limits: subtitle 30 characters, keywords 100, description 4,000.
 
@@ -139,3 +139,107 @@ Facetsは、3Dプリント用ファイルのための高速で無料のビュー
 Facetsにはアカウントも広告もトラッキングもなく、アプリ自身がネットワークに接続することはありません。MITライセンスのオープンソースなので、どう動いているかをそのまま確かめられます。
 
 Facetsはモデルを表示するアプリで、スライスや印刷は行いません。お使いのスライサーと一緒にご利用ください。
+
+## What's New in 1.2.2
+
+Up to 4,000 characters each. The iOS text also serves iPad.
+
+### en-CA
+
+**iOS:**
+
+• Opening a model shows its library picture straight away, instead of a blank screen while it loads.
+• Quick Look shows the file's thumbnail at once, then the 3D model over it.
+• When you drag a model inside a folder, "Move to…" now floats at the bottom, clear of your models.
+• On iOS 27 and iPadOS 27, dragging models onto folders no longer shows a copy badge, since they move.
+• Pop-up panels now have a solid background, and on iPhone the model stays in view above the Printer Bed list.
+• Smaller fixes and polish.
+
+**Mac:**
+
+• Opening a model shows its library picture straight away, instead of a blank screen while it loads.
+• Quick Look shows the file's thumbnail at once, then the 3D model over it.
+• When you drag a model inside a folder, "Move to…" now floats at the bottom, clear of your models.
+• On macOS 26, dragging models onto folders no longer shows a copy badge, since they move.
+• Settings is now laid out in tabs across the top.
+• Smaller fixes and polish.
+
+### de-DE
+
+**iOS:**
+
+• Beim Öffnen eines Modells erscheint sofort sein Bild aus der Bibliothek, statt einer leeren Fläche während des Ladens.
+• Quick Look zeigt sofort das Miniaturbild der Datei und dann das 3D-Modell darüber.
+• Beim Ziehen eines Modells innerhalb eines Ordners schwebt „Nach … verschieben“ jetzt unten, ohne deine Modelle zu verdecken.
+• Beim Ziehen von Modellen auf Ordner erscheint kein Kopiersymbol mehr, denn sie werden verschoben (ab iOS 27 und iPadOS 27).
+• Einblendungen haben jetzt einen deckenden Hintergrund, und auf dem iPhone bleibt das Modell über der Druckbett-Liste sichtbar.
+• Kleinere Korrekturen und Feinschliff.
+
+**Mac:**
+
+• Beim Öffnen eines Modells erscheint sofort sein Bild aus der Bibliothek, statt einer leeren Fläche während des Ladens.
+• Quick Look zeigt sofort das Miniaturbild der Datei und dann das 3D-Modell darüber.
+• Beim Ziehen eines Modells innerhalb eines Ordners schwebt „Nach … verschieben“ jetzt unten, ohne deine Modelle zu verdecken.
+• Beim Ziehen von Modellen auf Ordner erscheint kein Kopiersymbol mehr, denn sie werden verschoben (ab macOS 26).
+• Die Einstellungen sind jetzt in Tabs am oberen Rand aufgeteilt.
+• Kleinere Korrekturen und Feinschliff.
+
+### fr-FR
+
+**iOS:**
+
+• À l'ouverture d'un modèle, son image de la bibliothèque s'affiche aussitôt, au lieu d'un écran vide pendant le chargement.
+• Coup d'œil affiche tout de suite la vignette du fichier, puis le modèle 3D par-dessus.
+• Quand vous faites glisser un modèle dans un dossier, « Déplacer vers… » flotte désormais en bas, sans masquer vos modèles.
+• Faire glisser des modèles sur des dossiers n'affiche plus de badge de copie, puisqu'ils sont déplacés, sur iOS 27 et iPadOS 27.
+• Les panneaux ont désormais un fond opaque, et sur iPhone le modèle reste visible au-dessus de la liste des plateaux d'imprimante.
+• Petites corrections et finitions.
+
+**Mac:**
+
+• À l'ouverture d'un modèle, son image de la bibliothèque s'affiche aussitôt, au lieu d'un écran vide pendant le chargement.
+• Coup d'œil affiche tout de suite la vignette du fichier, puis le modèle 3D par-dessus.
+• Quand vous faites glisser un modèle dans un dossier, « Déplacer vers… » flotte désormais en bas, sans masquer vos modèles.
+• Faire glisser des modèles sur des dossiers n'affiche plus de badge de copie, puisqu'ils sont déplacés, sur macOS 26.
+• Les réglages sont désormais organisés en onglets en haut de la fenêtre.
+• Petites corrections et finitions.
+
+### es-ES
+
+**iOS:**
+
+• Al abrir un modelo aparece al instante su imagen de la biblioteca, en lugar de una pantalla vacía mientras se carga.
+• Vista Rápida muestra enseguida la miniatura del archivo y después el modelo 3D encima.
+• Al arrastrar un modelo dentro de una carpeta, “Mover a…” ahora flota abajo, sin tapar tus modelos.
+• Arrastrar modelos a carpetas ya no muestra el símbolo de copia (+), porque se mueven, en iOS 27 y iPadOS 27.
+• Los paneles ahora tienen un fondo opaco y, en el iPhone, el modelo sigue a la vista sobre la lista de camas de impresión.
+• Pequeñas correcciones y mejoras.
+
+**Mac:**
+
+• Al abrir un modelo aparece al instante su imagen de la biblioteca, en lugar de una pantalla vacía mientras se carga.
+• Vista Rápida muestra enseguida la miniatura del archivo y después el modelo 3D encima.
+• Al arrastrar un modelo dentro de una carpeta, “Mover a…” ahora flota abajo, sin tapar tus modelos.
+• Arrastrar modelos a carpetas ya no muestra el símbolo de copia (+), porque se mueven, en macOS 26.
+• Los ajustes ahora se organizan en pestañas en la parte superior.
+• Pequeñas correcciones y mejoras.
+
+### ja
+
+**iOS:**
+
+• モデルを開くと、読み込み中も空白ではなく、ライブラリの画像がすぐに表示されます。
+• クイックルックで、ファイルのサムネールがすぐに表示され、その上に3Dモデルが現れます。
+• フォルダ内でモデルをドラッグすると、「…に移動」が画面下部に表示され、モデルに重なりません。
+• フォルダへのドラッグは移動になるため、コピーのバッジが表示されなくなりました（iOS 27・iPadOS 27以降）。
+• シートが不透明になり、iPhoneでは造形ベッドの一覧の上にモデルが見えたままになります。
+• 細かな修正と改善。
+
+**Mac:**
+
+• モデルを開くと、読み込み中も空白ではなく、ライブラリの画像がすぐに表示されます。
+• クイックルックで、ファイルのサムネールがすぐに表示され、その上に3Dモデルが現れます。
+• フォルダ内でモデルをドラッグすると、「…に移動」が画面下部に表示され、モデルに重なりません。
+• フォルダへのドラッグは移動になるため、コピーのバッジが表示されなくなりました（macOS 26以降）。
+• 設定画面が上部のタブで切り替える形になりました。
+• 細かな修正と改善。
