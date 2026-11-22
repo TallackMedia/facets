@@ -91,6 +91,9 @@ struct ViewerScreen: View {
     @State private var feedback = ViewerFeedback()
     /// Auto Orient is working out the best face, or just found there's no better one.
     @State private var autoOrient = AutoOrientState.idle
+    /// A tool tap just missed the model; the panel says so for a moment.
+    @State private var showingMiss = false
+    @State private var missTask: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The tool panel's height and the screen's, for keeping the model above it.
     @State private var panelHeight: CGFloat = 0
@@ -171,7 +174,8 @@ struct ViewerScreen: View {
                     trailingObscured: obscuredByInspector,
                     tool: tool?.canvasTool ?? .none,
                     markers: tool == .measure ? measurePoints : [],
-                    onSurfaceTap: { hit, point in surfaceTapped(hit, point, in: model) }
+                    onSurfaceTap: { hit, point in surfaceTapped(hit, point, in: model) },
+                    onSurfaceMiss: { surfaceMissed() }
                 ) {
                     noteInteraction()
                 }
@@ -202,6 +206,8 @@ struct ViewerScreen: View {
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.8), trigger: feedback.settle)
         .sensoryFeedback(.selection, trigger: feedback.tick)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: feedback.alreadyBest)
+        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.4), trigger: feedback.missed)
+        .onChange(of: tool) { showingMiss = false }
         .navigationTitle(displayName)
         .navigationBarTitleDisplayMode(.inline)
         .hidesTabBar()
@@ -549,6 +555,7 @@ struct ViewerScreen: View {
                 sectionHeight: sectionHeight(in: model) ?? visibleBounds(model).max.z,
                 isTurned: arranged != nil,
                 autoState: autoOrient,
+                missed: showingMiss,
                 clearPoints: { measurePoints = [] },
                 autoOrient: { autoOrientShowingLayFlat() },
                 turn: { axis in reorient(by: quarterTurn(about: axis), feel: .tick) },
@@ -683,7 +690,22 @@ struct ViewerScreen: View {
         return bounds.min.z + Float(sectionFraction) * bounds.size.z
     }
 
+    /// A tool tap on empty space: a soft tap and a line in the panel, rather than nothing.
+    private func surfaceMissed() {
+        feedback.missed += 1
+        Spoken.announce(String(localized: "Missed the model."))
+        missTask?.cancel()
+        withAnimation(Motion.crossfade) { showingMiss = true }
+        missTask = Task {
+            try? await Task.sleep(for: Motion.missShown)
+            guard !Task.isCancelled else { return }
+            withAnimation(Motion.crossfade) { showingMiss = false }
+        }
+    }
+
     private func surfaceTapped(_ hit: SurfaceHit, _ point: SIMD3<Float>, in model: Model3D) {
+        missTask?.cancel()
+        showingMiss = false
         switch tool {
         case .measure:
             // A third tap starts a new measurement.
@@ -1212,6 +1234,7 @@ struct ViewerFeedback {
     var settle = 0
     var tick = 0
     var alreadyBest = 0
+    var missed = 0
 }
 
 /// How a turn should feel: a tick for a quarter turn, a soft landing for a face.

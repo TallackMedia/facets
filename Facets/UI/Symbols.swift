@@ -116,6 +116,8 @@ enum Symbol {
     static let autoOrient = "wand.and.sparkles"
     /// Auto found nothing better.
     static let alreadyBest = "checkmark"
+    /// A tool tap that missed the model.
+    static let missed = "scope"
     static let turn = "arrow.clockwise"
     static let tipOver = "arrow.down.forward"
     static let roll = "arrow.turn.right.down"

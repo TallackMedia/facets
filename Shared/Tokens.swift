@@ -165,6 +165,8 @@ enum Motion {
     static let toastWithActionShown = Duration.seconds(6)
     /// Lay Flat's "Already the best way up to print."
     static let alreadyBestShown = Duration.seconds(2.5)
+    /// A tool's "Missed the model." after a tap on empty space.
+    static let missShown = Duration.seconds(2.5)
 
     /// The animation, or none with Reduce Motion on.
     static func animation(_ animation: Animation, reduceMotion: Bool) -> Animation? {

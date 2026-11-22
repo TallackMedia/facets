@@ -60,6 +60,9 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
     /// snapped to a corner within reach of the finger.
     public var onSurfaceTap: ((SurfaceHit, SIMD3<Float>) -> Void)?
 
+    /// A tap missed the model (or hit only a part cut away) while a tool is active.
+    public var onSurfaceMiss: (() -> Void)?
+
     /// Points drawn over the model (world space): a dot each, and a line between each
     /// pair in turn. Used for measuring.
     public var markers: [SIMD3<Float>] = [] {
@@ -498,8 +501,9 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
         let previous = pickTask
         pickTask = Task { @MainActor in
             await previous?.value
-            guard let hit = await surface(at: location), renderer?.model?.id == modelID else { return }
-            pick(hit, near: location)
+            let hit = await surface(at: location)
+            guard renderer?.model?.id == modelID, tool != .none else { return }
+            if let hit { pick(hit, near: location) } else { onSurfaceMiss?() }
         }
     }
 
@@ -929,8 +933,9 @@ public struct ModelCanvas {
     let tool: ModelCanvasView.Tool
     let markers: [SIMD3<Float>]
     let onSurfaceTap: ((SurfaceHit, SIMD3<Float>) -> Void)?
+    let onSurfaceMiss: (() -> Void)?
 
-    public init(model: Model3D?, appearance: RenderAppearance, controller: ModelCanvasController? = nil, bottomObscured: CGFloat = 0, trailingObscured: CGFloat = 0, tool: ModelCanvasView.Tool = .none, markers: [SIMD3<Float>] = [], onSurfaceTap: ((SurfaceHit, SIMD3<Float>) -> Void)? = nil, onInteraction: (() -> Void)? = nil) {
+    public init(model: Model3D?, appearance: RenderAppearance, controller: ModelCanvasController? = nil, bottomObscured: CGFloat = 0, trailingObscured: CGFloat = 0, tool: ModelCanvasView.Tool = .none, markers: [SIMD3<Float>] = [], onSurfaceTap: ((SurfaceHit, SIMD3<Float>) -> Void)? = nil, onSurfaceMiss: (() -> Void)? = nil, onInteraction: (() -> Void)? = nil) {
         self.model = model
         self.appearance = appearance
         self.controller = controller
@@ -939,6 +944,7 @@ public struct ModelCanvas {
         self.tool = tool
         self.markers = markers
         self.onSurfaceTap = onSurfaceTap
+        self.onSurfaceMiss = onSurfaceMiss
         self.onInteraction = onInteraction
     }
 
@@ -982,6 +988,7 @@ public struct ModelCanvas {
         view.tool = tool
         view.markers = markers
         view.onSurfaceTap = onSurfaceTap
+        view.onSurfaceMiss = onSurfaceMiss
     }
 }
 

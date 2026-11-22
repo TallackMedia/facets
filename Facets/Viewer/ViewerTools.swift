@@ -45,6 +45,8 @@ struct ToolPanel: View {
     let sectionHeight: Float
     let isTurned: Bool
     let autoState: AutoOrientState
+    /// A tap just missed the model: the hint line says so for a moment.
+    let missed: Bool
     let clearPoints: () -> Void
     let autoOrient: () -> Void
     let turn: (SIMD3<Float>) -> Void
@@ -94,9 +96,13 @@ struct ToolPanel: View {
                 VStack(alignment: .leading, spacing: Spacing.hair) {
                     Text(Format.dimension(simd_distance(points[0], points[1]), units: units))
                         .font(.title2.weight(.semibold).monospacedDigit())
-                    Text("X \(Format.dimension(delta.x, units: units)) · Y \(Format.dimension(delta.y, units: units)) · Z \(Format.dimension(delta.z, units: units))")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                    if missed {
+                        missedLabel.font(.caption)
+                    } else {
+                        Text("X \(Format.dimension(delta.x, units: units)) · Y \(Format.dimension(delta.y, units: units)) · Z \(Format.dimension(delta.z, units: units))")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .accessibilityElement(children: .combine)
                 Spacer()
@@ -106,11 +112,19 @@ struct ToolPanel: View {
                 .buttonStyle(.glass)
             }
         } else {
-            Text(measureHint)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                if missed { missedLabel } else { Text(measureHint) }
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    /// Said in place of the hint when a tap lands off the model.
+    private var missedLabel: some View {
+        Label("Missed the model. Aim for its surface.", systemImage: Symbol.missed)
+            .foregroundStyle(.primary)
     }
 
     private var measureHint: String {
@@ -127,7 +141,9 @@ struct ToolPanel: View {
     private var layFlat: some View {
         VStack(alignment: .leading, spacing: Spacing.roomy) {
             Group {
-                if autoState == .alreadyBest {
+                if missed {
+                    missedLabel
+                } else if autoState == .alreadyBest {
                     Label("Already the best way up to print.", systemImage: Symbol.alreadyBest)
                         .foregroundStyle(.primary)
                 } else {
@@ -141,6 +157,7 @@ struct ToolPanel: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentTransition(.opacity)
             .animation(Motion.crossfade, value: autoState)
+            .animation(Motion.crossfade, value: missed)
             HStack(spacing: Spacing.sm) {
                 Button(action: autoOrient) {
                     toolLabel("Auto") {

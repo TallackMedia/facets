@@ -82,5 +82,17 @@ import simd
         #expect(canvas.camera == before)
         #expect(points[0] != points[1])
     }
+
+    /// A click off the model used to do nothing at all; now it says it missed (22 Nov).
+    @Test func clickOffTheModelReportsAMiss() async throws {
+        let canvas = try canvas()
+        canvas.tool = .measure
+        var picked = 0, missed = 0
+        canvas.onSurfaceTap = { _, _ in picked += 1 }
+        canvas.onSurfaceMiss = { missed += 1 }
+        click(canvas, at: CGPoint(x: 10, y: 10))
+        #expect(try await picks({ missed }, reach: 1))
+        #expect(picked == 0)
+    }
 }
 #endif
