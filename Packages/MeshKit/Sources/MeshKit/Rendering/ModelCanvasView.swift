@@ -581,10 +581,6 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
         markerHalo.frame = bounds
         markerLine.frame = bounds
         markerDots.frame = bounds
-        #if !canImport(UIKit)
-        // The view is flipped; its sublayers aren't unless told.
-        for marker in [markerHalo, markerLine, markerDots] { marker.isGeometryFlipped = true }
-        #endif
         let screen = markers.map { screenPoint(of: $0) }
         let line = CGMutablePath()
         var index = 0
@@ -788,6 +784,9 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
     private var dragStart: CGPoint?
     private var dragMoved = false
     private var panning = false
+    /// How far the pointer may wander during a click: a trackpad or mouse click often
+    /// moves a point or two, which turned the model and dropped the pick (22 Nov).
+    static let clickSlop: CGFloat = 4
 
     public override var acceptsFirstResponder: Bool { true }
     public override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -815,7 +814,11 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
     }
 
     public override func mouseDragged(with event: NSEvent) {
-        guard dragStart != nil else { return }
+        guard let dragStart else { return }
+        if !dragMoved {
+            let at = location(of: event)
+            guard hypot(at.x - dragStart.x, at.y - dragStart.y) > Self.clickSlop else { return }
+        }
         dragMoved = true
         if panning {
             panCamera(by: CGPoint(x: event.deltaX, y: event.deltaY))
