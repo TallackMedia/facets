@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum AppInfo {
-    static let sourceURL = URL(string: "https://github.com/Tallack-Media-Corp/facets")!
+    static let sourceURL = URL(string: "https://github.com/TallackMedia/facets")!
 
     static var version: String {
         let info = Bundle.main.infoDictionary
@@ -271,7 +271,7 @@ struct AboutView: View {
                 Text("MIT Licence. The source code, issues and releases are on GitHub.")
                 Text("The Benchy icon is drawn from #3DBenchy by Creative Tools, a public domain (CC0) model. 3DBenchy.com")
                     .foregroundStyle(.secondary)
-                Link("github.com/Tallack-Media-Corp/facets", destination: AppInfo.sourceURL)
+                Link("github.com/TallackMedia/facets", destination: AppInfo.sourceURL)
             }
         }
         .navigationTitle("About")

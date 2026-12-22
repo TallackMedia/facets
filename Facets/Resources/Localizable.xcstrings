@@ -11733,30 +11733,30 @@
         }
       }
     },
-    "github.com/Tallack-Media-Corp/facets": {
+    "github.com/TallackMedia/facets": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "github.com/Tallack-Media-Corp/facets"
+            "value": "github.com/TallackMedia/facets"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "github.com/Tallack-Media-Corp/facets"
+            "value": "github.com/TallackMedia/facets"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "github.com/Tallack-Media-Corp/facets"
+            "value": "github.com/TallackMedia/facets"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "github.com/Tallack-Media-Corp/facets"
+            "value": "github.com/TallackMedia/facets"
           }
         }
       }
