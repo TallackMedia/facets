@@ -119,7 +119,7 @@ struct ViewerScreen: View {
         if let placeholder {
             GeometryReader { geometry in
                 let side = min(geometry.size.width, geometry.size.height) * CGFloat(ModelCanvasView.defaultFill / ModelSnapshotter.fill)
-                let framing = ModelCanvasView.framing(in: geometry.size, trailing: rail, top: obscuredByChip)
+                let framing = ModelCanvasView.framing(in: geometry.size, trailing: obscuredByRail, bottom: obscured, top: obscuredByChip)
                 Image(platformImage: placeholder)
                     .resizable()
                     .scaledToFit()
@@ -862,7 +862,9 @@ struct ViewerScreen: View {
     /// or the tool panel. The model reframes into what's left.
     private var obscured: CGFloat {
         let panel = showsPanel && !dockedPanel ? min((panelFrame.height + Spacing.sm) / viewHeight, 0.45) : 0
-        return max(obscuredBySheet, panel)
+        // On its side an iPhone is short enough for the toolbar to lie over the model.
+        let toolbar = verticalSizeClass == .compact && rail == 0 ? 0.08 : 0
+        return max(obscuredBySheet, panel, toolbar)
     }
 
     private var viewerActions: ViewerActions {
@@ -900,7 +902,7 @@ struct ViewerScreen: View {
     /// reach up under the size chip. This share of the height, with the room `fill` leaves,
     /// clears it; less above a sheet, which leaves less to share.
     private var obscuredByChip: CGFloat {
-        (verticalSizeClass == .compact ? 0.2 : obscuredByRail != 0 ? 0.1 : 0) * (1 - obscuredBySheet)
+        (verticalSizeClass == .compact ? 0.22 : obscuredByRail != 0 ? 0.1 : 0) * (1 - obscuredBySheet)
     }
 
     /// How much of the canvas the inspector covers from the right, when it lies over

@@ -103,8 +103,8 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
 
     /// Where a view `size` points big draws the model with these parts covered: its scale
     /// and its centre's distance from the view's. For a picture standing in for the model.
-    public static func framing(in size: CGSize, trailing: CGFloat, top: CGFloat) -> (scale: CGFloat, offset: CGSize) {
-        let (scale, offset) = SceneRenderer.framing(obscured: SIMD3(Float(trailing), 0, Float(top)))
+    public static func framing(in size: CGSize, trailing: CGFloat, bottom: CGFloat, top: CGFloat) -> (scale: CGFloat, offset: CGSize) {
+        let (scale, offset) = SceneRenderer.framing(obscured: SIMD3(Float(trailing), Float(bottom), Float(top)))
         return (CGFloat(scale), CGSize(width: CGFloat(offset.x) * size.width / 2, height: -CGFloat(offset.y) * size.height / 2))
     }
     /// Where the picture is now on its way to `obscuredTarget`.
