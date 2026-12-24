@@ -23,6 +23,7 @@ around a piece, and every screen is looked at before a build goes out.
 | Design-map drift (every named piece exists, every shared file is mapped) | `FacetsTests/DesignMapTests.swift` |
 | Visual sweep (every screen, iPhone, iPad and Mac, light and dark, into contact sheets) | `scripts/sweep.sh`, output in `.build/sweep/` |
 | Direct ways into each screen (DEBUG launch settings) | listed in `Facets/App/FacetsApp.swift` (`openFromLaunchEnvironment`) |
+| The Mac's App Store pictures (free sample models only, never the owner's library) | `scripts/store-shots.sh`, output in `.build/store-shots/`; `SHOTS_HOST=<ssh host>` takes them on a Mac with a Retina screen |
 | Clearing a finished round (derived data, sweep captures) | `scripts/housekeeping.sh` |
 
 ## Before any build goes out

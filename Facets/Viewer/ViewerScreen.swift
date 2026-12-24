@@ -960,6 +960,10 @@ struct ViewerScreen: View {
             }.value
             // A multi-plate project opens on its first plate, like the slicer.
             appearance.plateID = model.plates.first?.id
+            #if DEBUG
+            // FACETS_PLATE=2 opens on that plate.
+            if let n = ProcessInfo.processInfo.environment["FACETS_PLATE"].flatMap(Int.init), model.plates.indices.contains(n - 1) { appearance.plateID = model.plates[n - 1].id }
+            #endif
             original = model
             phase = .loaded(model)
             withAnimation(Motion.animation(Motion.crossfade, reduceMotion: reduceMotion)) { placeholder = nil }

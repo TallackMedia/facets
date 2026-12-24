@@ -14,6 +14,9 @@ struct FacetsApp: App {
     #endif
 
     init() {
+        #if os(macOS) && DEBUG
+        StoreShots.prepare()
+        #endif
         FacetsTips.configure()
         #if os(macOS) && DEBUG
         // FACETS_APPEARANCE=light|dark: this app's own appearance, for the visual sweep
@@ -362,9 +365,9 @@ private struct SceneRoot: View {
     /// Mac, `settings` opens the Settings window), `FACETS_BED=<preset id>|none` the
     /// printer, and on a simulator `FACETS_SAMPLE=library` copies the sample into an
     /// empty library and `FACETS_DELETED=demo` puts it in an empty Recently Deleted. Other screens: FACETS_PAGE (SettingsView), FACETS_SHEET
-    /// (FolderView, ViewerScreen), FACETS_TOOL, FACETS_INFO and FACETS_UNITS
+    /// (FolderView, ViewerScreen), FACETS_TOOL, FACETS_INFO, FACETS_PLATE and FACETS_UNITS
     /// (ViewerScreen), FACETS_TIPS (FacetsTips), FACETS_BACKGROUND (BringToFront, and no
-    /// launch tidying), FACETS_APPEARANCE (FacetsApp, Mac).
+    /// launch tidying), FACETS_APPEARANCE (FacetsApp, Mac), FACETS_SHOT (StoreShots, Mac).
     private func openFromLaunchEnvironment() {
         let env = ProcessInfo.processInfo.environment
         if let bed = env["FACETS_BED"] {
