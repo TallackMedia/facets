@@ -146,9 +146,9 @@ public final class SceneRenderer {
     }
 
     /// `pixelsPerPoint` keeps the grid lines the same thickness on every screen.
-    /// `obscured` (the fractions of the view covered from the trailing edge, x, and
-    /// the bottom, y) fits the picture into the part left uncovered.
-    public func encode(into encoder: MTLRenderCommandEncoder, camera: OrbitCamera, aspect: Float, pixelsPerPoint: Float = 1, obscured: SIMD2<Float> = .zero) {
+    /// `obscured` (the fractions of the view covered from the trailing edge, x,
+    /// the bottom, y, and the top, z) fits the picture into the part left uncovered.
+    public func encode(into encoder: MTLRenderCommandEncoder, camera: OrbitCamera, aspect: Float, pixelsPerPoint: Float = 1, obscured: SIMD3<Float> = .zero) {
         guard model != nil else { return }
         var frame = FrameUniforms(
             view: camera.viewMatrix,
@@ -215,28 +215,35 @@ public final class SceneRenderer {
     }
 
     /// The projection `encode` uses, shift included.
-    func projection(camera: OrbitCamera, aspect: Float, obscured: SIMD2<Float>) -> simd_float4x4 {
+    func projection(camera: OrbitCamera, aspect: Float, obscured: SIMD3<Float>) -> simd_float4x4 {
         Self.shift(obscured) * camera.projectionMatrix(aspect: aspect, sceneRadius: sceneRadius + simd_distance(camera.target, focusBounds.center))
     }
 
     /// World to clip space exactly as drawn, for turning a tap into a ray and a
     /// world point back into a spot on screen.
-    public func viewProjection(camera: OrbitCamera, aspect: Float, obscured: SIMD2<Float> = .zero) -> simd_float4x4 {
+    public func viewProjection(camera: OrbitCamera, aspect: Float, obscured: SIMD3<Float> = .zero) -> simd_float4x4 {
         projection(camera: camera, aspect: aspect, obscured: obscured) * camera.viewMatrix
     }
 
     /// Fits the picture into the part of the view left uncovered: scaled down by the
     /// larger covered fraction and moved into the rest. From the bottom it sits
-    /// slightly low, so the chips at the top stay clear; from the trailing edge it's
-    /// centred in what's left.
-    private static func shift(_ amount: SIMD2<Float>) -> simd_float4x4 {
+    /// slightly low, so the chips at the top stay clear; from the trailing edge or the
+    /// top it's centred in what's left.
+    private static func shift(_ amount: SIMD3<Float>) -> simd_float4x4 {
         var m = matrix_identity_float4x4
-        let scale = 1 - max(amount.x, amount.y)
+        let (scale, offset) = framing(obscured: amount)
         m.columns.0.x = scale
         m.columns.1.y = scale
-        m.columns.3.x = -amount.x
-        m.columns.3.y = amount.y * 0.85
+        m.columns.3.x = offset.x
+        m.columns.3.y = offset.y
         return m
+    }
+
+    /// Where the picture goes with parts of the view covered (trailing, or leading when
+    /// negative; bottom; top):
+    /// its size, and its centre from the view's, each axis -1 to 1 with y up.
+    static func framing(obscured: SIMD3<Float>) -> (scale: Float, offset: SIMD2<Float>) {
+        (1 - max(abs(obscured.x), obscured.y + obscured.z), SIMD2(-obscured.x, obscured.y * 0.85 - obscured.z))
     }
 
     /// A millimetre grid on a soft plate under the model, sized to it. The lines are

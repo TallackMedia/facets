@@ -21,7 +21,7 @@ around a piece, and every screen is looked at before a build goes out.
 | Tokens and glyphs | `Shared/Tokens.swift`, `Facets/UI/Symbols.swift` |
 | Source rules (hand-built forms fail; `// rule-ok: <reason>` opts a line out) | `FacetsTests/SourceRulesTests.swift` |
 | Design-map drift (every named piece exists, every shared file is mapped) | `FacetsTests/DesignMapTests.swift` |
-| Visual sweep (every screen, iPhone, iPad and Mac, light and dark, into contact sheets) | `scripts/sweep.sh`, output in `.build/sweep/` |
+| Visual sweep (every screen, iPhone, iPad and Mac, and iPhone Duo with `duo`, light and dark, into contact sheets) | `scripts/sweep.sh`, output in `.build/sweep/` |
 | Direct ways into each screen (DEBUG launch settings) | listed in `Facets/App/FacetsApp.swift` (`openFromLaunchEnvironment`) |
 | The Mac's App Store pictures (free sample models only, never the owner's library) | `scripts/store-shots.sh`, output in `.build/store-shots/`; `SHOTS_HOST=<ssh host>` takes them on a Mac with a Retina screen |
 | Clearing a finished round (derived data, sweep captures) | `scripts/housekeeping.sh` |
@@ -79,3 +79,6 @@ around a piece, and every screen is looked at before a build goes out.
 | Mac clicks dropped when the pointer moved a point or two (counted as a drag, which also nudged the model) | Owner, 22 Nov (macOS) | `ModelCanvasView.clickSlop`; `MacMeasureTests.wobblyClickStillPicks` |
 | Mac measuring felt dead: a click waited out the double-click interval, and a second click in that time (or before a pick finished) cancelled the first | Owner, 22 Nov (macOS) | Clicks pick at once and picks run in order; double-click fits only with no tool open; `MacMeasureTests.quickClicksEachPick` |
 | Streaks in a cross-section (the Benchy's bow): solids that touch have an inward and an outward face in one place, and a cut that opens onto both drew them pixel by pixel | 24 Dec App Store picture, Mac | `SceneRenderer` sets the inward faces back a hair, so the outward ones win; `SectionTests.touchingSolidsShareACleanFace` |
+| A card dragged out of its long-press menu faded almost away, then came back a different size | Owner, iPhone | `CardDrag` in `.libraryDraggable(_:)` gives the drag its own picture; seen on a recording, before and after |
+| iPhone Duo: the model sat off centre, running under the bars at the side and, open (and on an iPhone on its side), under the size chip; half open, the My Models \| Browse switch lay across the fold | 24 Dec check, all three postures | `ViewerScreen.rail` and `topObscured`; `clearOfFold()` on the switch; `SectionTests.coveredEdgesMoveTheModel`; `scripts/sweep.sh duo` |
+| iPhone or closed iPhone Duo on its side: a tool's panel, docked at the side, hid up to half the model | 24 Dec check | `ViewerScreen.obscuredAtSide`; the Duo keeps its panel at the bottom (`dockedPanel`) |

@@ -95,9 +95,20 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
     public var trailingObscured: CGFloat = 0 {
         didSet { if trailingObscured != oldValue { obscuredChanged() } }
     }
-    private var obscuredTarget: SIMD2<Float> { SIMD2(Float(trailingObscured), Float(bottomObscured)) }
+    /// The same from the top: a chip that would otherwise lie over the model.
+    public var topObscured: CGFloat = 0 {
+        didSet { if topObscured != oldValue { obscuredChanged() } }
+    }
+    private var obscuredTarget: SIMD3<Float> { SIMD3(Float(trailingObscured), Float(bottomObscured), Float(topObscured)) }
+
+    /// Where a view `size` points big draws the model with these parts covered: its scale
+    /// and its centre's distance from the view's. For a picture standing in for the model.
+    public static func framing(in size: CGSize, trailing: CGFloat, top: CGFloat) -> (scale: CGFloat, offset: CGSize) {
+        let (scale, offset) = SceneRenderer.framing(obscured: SIMD3(Float(trailing), 0, Float(top)))
+        return (CGFloat(scale), CGSize(width: CGFloat(offset.x) * size.width / 2, height: -CGFloat(offset.y) * size.height / 2))
+    }
     /// Where the picture is now on its way to `obscuredTarget`.
-    private var shift = SIMD2<Float>.zero
+    private var shift = SIMD3<Float>.zero
 
     private func obscuredChanged() {
         if Self.reduceMotion || window == nil {
@@ -930,17 +941,19 @@ public struct ModelCanvas {
     let onInteraction: (() -> Void)?
     let bottomObscured: CGFloat
     let trailingObscured: CGFloat
+    let topObscured: CGFloat
     let tool: ModelCanvasView.Tool
     let markers: [SIMD3<Float>]
     let onSurfaceTap: ((SurfaceHit, SIMD3<Float>) -> Void)?
     let onSurfaceMiss: (() -> Void)?
 
-    public init(model: Model3D?, appearance: RenderAppearance, controller: ModelCanvasController? = nil, bottomObscured: CGFloat = 0, trailingObscured: CGFloat = 0, tool: ModelCanvasView.Tool = .none, markers: [SIMD3<Float>] = [], onSurfaceTap: ((SurfaceHit, SIMD3<Float>) -> Void)? = nil, onSurfaceMiss: (() -> Void)? = nil, onInteraction: (() -> Void)? = nil) {
+    public init(model: Model3D?, appearance: RenderAppearance, controller: ModelCanvasController? = nil, bottomObscured: CGFloat = 0, trailingObscured: CGFloat = 0, topObscured: CGFloat = 0, tool: ModelCanvasView.Tool = .none, markers: [SIMD3<Float>] = [], onSurfaceTap: ((SurfaceHit, SIMD3<Float>) -> Void)? = nil, onSurfaceMiss: (() -> Void)? = nil, onInteraction: (() -> Void)? = nil) {
         self.model = model
         self.appearance = appearance
         self.controller = controller
         self.bottomObscured = bottomObscured
         self.trailingObscured = trailingObscured
+        self.topObscured = topObscured
         self.tool = tool
         self.markers = markers
         self.onSurfaceTap = onSurfaceTap
@@ -985,6 +998,7 @@ public struct ModelCanvas {
         view.onInteraction = onInteraction
         view.bottomObscured = bottomObscured
         view.trailingObscured = trailingObscured
+        view.topObscured = topObscured
         view.tool = tool
         view.markers = markers
         view.onSurfaceTap = onSurfaceTap

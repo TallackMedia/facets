@@ -95,9 +95,13 @@ struct ViewerScreen: View {
     @State private var showingMiss = false
     @State private var missTask: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The tool panel's height and the screen's, for keeping the model above it.
-    @State private var panelHeight: CGFloat = 0
+    /// The tool panel's frame and the screen's height, for keeping the model above it.
+    @State private var panelFrame = CGRect.zero
     @State private var viewHeight: CGFloat = 1
+    /// How much of the width iPhone Duo's bars take: more safe area on their side than on
+    /// the other. Negative down the leading edge, as when it's closed and on its side. 0
+    /// everywhere else, whose bars are at the top and bottom.
+    @State private var rail: CGFloat = 0
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
@@ -115,11 +119,12 @@ struct ViewerScreen: View {
         if let placeholder {
             GeometryReader { geometry in
                 let side = min(geometry.size.width, geometry.size.height) * CGFloat(ModelCanvasView.defaultFill / ModelSnapshotter.fill)
+                let framing = ModelCanvasView.framing(in: geometry.size, trailing: rail, top: obscuredByChip)
                 Image(platformImage: placeholder)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: side, height: side)
-                    .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
+                    .frame(width: side * framing.scale, height: side * framing.scale)
+                    .position(x: geometry.size.width / 2 + framing.offset.width, y: geometry.size.height / 2 + framing.offset.height)
             }
             .ignoresSafeArea()
             .allowsHitTesting(false)
@@ -171,7 +176,8 @@ struct ViewerScreen: View {
                     appearance: staged(appearance, for: model),
                     controller: controller,
                     bottomObscured: obscured,
-                    trailingObscured: obscuredByInspector,
+                    trailingObscured: obscuredAtSide,
+                    topObscured: obscuredByChip,
                     tool: tool?.canvasTool ?? .none,
                     markers: tool == .measure ? measurePoints : [],
                     onSurfaceTap: { hit, point in surfaceTapped(hit, point, in: model) },
@@ -180,7 +186,7 @@ struct ViewerScreen: View {
                     noteInteraction()
                 }
                     // Under the bars, but beside an open inspector rather than behind it.
-                    .ignoresSafeArea(edges: showingInfo && infoAsInspector ? .vertical : .all)
+                    .ignoresSafeArea(edges: showingInfo && infoAsInspector ? [.vertical, .leading] : .all)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { canvasSpan = ($0.maxX, max($0.width, 1)) }
                     .accessibilityLabel(canvasLabel(for: model))
                     .accessibilityHint("Swipe up or down to turn the model or change the view.")
@@ -190,6 +196,12 @@ struct ViewerScreen: View {
         .overlay(alignment: .top) { topOverlay.clearOfFold() }
         .animation(Motion.animation(Motion.panel, reduceMotion: reduceMotion), value: unitSuggestions)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewHeight = max($0, 1) }
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            let insets = proxy.safeAreaInsets
+            let bars = insets.trailing - insets.leading
+            // An inspector beside the canvas is safe area too, but far wider than a bar.
+            return abs(bars) < Size.railMax ? bars / max(proxy.size.width + insets.leading + insets.trailing, 1) : 0
+        } action: { rail = $0 }
         .overlay(alignment: dockedPanel ? .bottomTrailing : .bottom) {
             if dockedPanel { bottomOverlay } else { bottomOverlay.clearOfFold() }
         }
@@ -259,8 +271,8 @@ struct ViewerScreen: View {
         }
         // Points on an object that's been hidden would float over nothing.
         .onChange(of: appearance.hiddenObjects) { measurePoints = [] }
-        .onChange(of: tool) { panelHeight = 0 }
-        .onChange(of: unitSuggestions) { panelHeight = 0 }
+        .onChange(of: tool) { panelFrame = .zero }
+        .onChange(of: unitSuggestions) { panelFrame = .zero }
         .errorAlert("Couldn't Save to Library", message: $saveError)
         // Relink a moved file: open the one picked, and point Recents at it instead.
         .fileImporter(isPresented: $findingFile, allowedContentTypes: UTType.models) { result in
@@ -544,7 +556,7 @@ struct ViewerScreen: View {
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .frame(maxWidth: dockedPanel ? Size.dockedUnitCard : nil)
             .padding(.bottom, Spacing.sm)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { panelFrame = $0 }
             .transition(panelTransition)
         } else if let tool, let model = shownModel {
             ToolPanel(
@@ -564,7 +576,7 @@ struct ViewerScreen: View {
             )
             .frame(maxWidth: dockedPanel ? Size.dockedToolPanel : nil)
             .padding(.bottom, Spacing.sm)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { panelFrame = $0 }
             .transition(panelTransition)
         } else if let card = toolbarTip {
             FloatingTip(tip: card)
@@ -827,14 +839,29 @@ struct ViewerScreen: View {
     }
 
     /// The panel sits at the side, not the bottom, when height is short (iPhone in
-    /// landscape), so it doesn't cover the model.
-    private var dockedPanel: Bool { verticalSizeClass == .compact }
+    /// landscape), so it doesn't cover the model. A closed iPhone Duo on its side keeps it
+    /// at the bottom: its bars take a side, and leave the bottom free.
+    private var dockedPanel: Bool { verticalSizeClass == .compact && rail == 0 }
+
+    /// A tool's panel or the unit question is up.
+    private var showsPanel: Bool { tool != nil || !unitSuggestions.isEmpty }
+
+    /// How much of the canvas a panel docked at the side covers.
+    private var obscuredByDockedPanel: CGFloat {
+        guard showsPanel, dockedPanel, panelFrame.width > 0 else { return 0 }
+        return min(max(canvasSpan.maxX - panelFrame.minX, 0) / canvasSpan.width, 0.6)
+    }
+
+    /// The side covered: a docked panel or an inspector over the canvas, else the rail.
+    private var obscuredAtSide: CGFloat {
+        let covered = max(obscuredByInspector, obscuredByDockedPanel)
+        return covered > 0 ? covered : obscuredByRail
+    }
 
     /// How much of the canvas is covered from the bottom: the Info sheet on iPhone,
     /// or the tool panel. The model reframes into what's left.
     private var obscured: CGFloat {
-        let bottomCard = tool != nil || !unitSuggestions.isEmpty
-        let panel = bottomCard && !dockedPanel ? min((panelHeight + Spacing.sm) / viewHeight, 0.45) : 0
+        let panel = showsPanel && !dockedPanel ? min((panelFrame.height + Spacing.sm) / viewHeight, 0.45) : 0
         return max(obscuredBySheet, panel)
     }
 
@@ -864,6 +891,16 @@ struct ViewerScreen: View {
         .opacity(0)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// The canvas stops at an open inspector, which has the rail on its own far side.
+    private var obscuredByRail: CGFloat { showingInfo && infoAsInspector ? 0 : rail }
+
+    /// In a short, wide canvas (beside the rail, or an iPhone on its side) the model would
+    /// reach up under the size chip. This share of the height, with the room `fill` leaves,
+    /// clears it; less above a sheet, which leaves less to share.
+    private var obscuredByChip: CGFloat {
+        (verticalSizeClass == .compact ? 0.2 : obscuredByRail != 0 ? 0.1 : 0) * (1 - obscuredBySheet)
     }
 
     /// How much of the canvas the inspector covers from the right, when it lies over

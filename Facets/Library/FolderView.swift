@@ -216,7 +216,7 @@ struct FolderView: View {
                         })
                         .buttonStyle(.plain)
                         .zoomSource(id: item.url, in: zoom)
-                        .libraryDraggable(item.url)
+                        .libraryDraggable(item)
                         .modifier(CardMenu(item: item, actions: actions(for: item)))
                         #endif
                     }
@@ -822,7 +822,7 @@ extension FolderView {
         takesDrops(item, LibraryCard(item: item, isSelected: selection.contains(item.url), isDropTarget: dropFolder == item.url))
             .gesture(TapGesture(count: 2).onEnded { activate([item]) })
             .simultaneousGesture(TapGesture().onEnded { click(item) })
-            .libraryDraggable(item.url)
+            .libraryDraggable(item)
             .contextMenu { selectionMenu(for: selection.contains(item.url) ? selectedItems : [item]) }
             // No longer a Button on the Mac, so say it can be opened.
             .accessibilityAddTraits(.isButton)
@@ -839,7 +839,7 @@ extension FolderView {
                 takesDrops(item, LibraryRow(item: item)
                     .dropHighlight(dropFolder == item.url, cornerRadius: Radius.rowThumb, inset: 0))
                     .tag(item.url)
-                    .libraryDraggable(item.url)
+                    .libraryDraggable(item)
             }
         }
         .libraryDragContainer(selection: selection)

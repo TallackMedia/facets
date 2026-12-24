@@ -94,13 +94,13 @@ extension View {
     /// `.libraryDragContainer(selection:)` round the cards. On iOS a drag begun on a List
     /// row doesn't land on anything in the app (seen on iOS 27.0).
     @ViewBuilder
-    func libraryDraggable(_ url: URL) -> some View {
+    func libraryDraggable(_ item: LibraryItem) -> some View {
         #if os(macOS)
-        draggable(containerItemID: url)
+        draggable(containerItemID: item.url)
         #else
         // The container drags are iOS 27 and later, and iOS has no multi-selection in
         // the library to carry, so a card or row drags itself.
-        draggable(LibraryDragItem(url: url))
+        modifier(CardDrag(item: item))
         #endif
     }
 
@@ -118,6 +118,33 @@ extension View {
 }
 
 #if os(iOS)
+/// A card's drag, with its own picture. Left to the system, a drag begun from the
+/// long-press menu faded almost away as the menu closed, then came back a different size.
+private struct CardDrag: ViewModifier {
+    let item: LibraryItem
+    /// The card's width: the same size finds the picture the card already shows.
+    @State private var width = Size.gridCardMin
+    @Environment(ViewerSettings.self) private var settings
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .draggable(LibraryDragItem(url: item.url)) {
+                Group {
+                    if item.isFolder {
+                        FolderTile()
+                    } else {
+                        ModelThumbnail(url: item.url, size: item.size, modified: item.modified, isDownloaded: item.isDownloaded)
+                    }
+                }
+                .frame(width: width, height: width)
+                .contentShape(.dragPreview, .rect(cornerRadius: Radius.tile))
+                // Previews render outside this view's environment.
+                .environment(settings)
+            }
+    }
+}
+
 /// What a library card or row carries on iOS: the model file itself, listed first as the
 /// preferred form, for another app (Files, a slicer) that can't open a path inside
 /// Facets; and its file URL, which a drop in the library reads to move it (a folder

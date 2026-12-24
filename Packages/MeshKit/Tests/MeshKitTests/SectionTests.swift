@@ -47,4 +47,18 @@ struct SectionTests {
             #expect(high - low < 12, "the shared face runs from \(low) to \(high)")
         }
     }
+
+    /// iPhone Duo, 24 Dec 2026: bars down the trailing side and a chip at the top. The
+    /// model moves into what's left, and nothing moves when nothing is covered.
+    @Test func coveredEdgesMoveTheModel() {
+        let none = SceneRenderer.framing(obscured: .zero)
+        #expect(none.scale == 1 && none.offset == .zero)
+        let duo = SceneRenderer.framing(obscured: SIMD3(0.16, 0, 0.1))
+        // Its half-width from its centre (y up, -1 to 1) stays inside the uncovered part.
+        #expect(abs(duo.offset.x + duo.scale - (1 - 2 * 0.16)) < 1e-5)
+        // The same bars on the other side mirror it.
+        let mirrored = SceneRenderer.framing(obscured: SIMD3(-0.16, 0, 0.1))
+        #expect(mirrored.scale == duo.scale && mirrored.offset.x == -duo.offset.x)
+        #expect(abs(duo.offset.y + duo.scale) <= 1 - 0.1 * 2 + 1e-5)
+    }
 }

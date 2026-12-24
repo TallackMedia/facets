@@ -62,6 +62,8 @@ enum Size {
     /// Library grid cards, as the adaptive grid fits them.
     static let gridCardMin: CGFloat = 150
     static let gridCardMax: CGFloat = 220
+    /// Wider than iPhone Duo's rail of bars, narrower than any inspector.
+    static let railMax: CGFloat = 120
     /// Floating cards (tool panels, tips, the unit card) on a wide screen.
     static let cardMaxWidth: CGFloat = 440
     /// An empty state's message.

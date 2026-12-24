@@ -4,12 +4,15 @@
 # appearance (.build/sweep/<platform>-<appearance>.png). Look at every sheet before a
 # build goes out (docs/consistency.md).
 #
-#   scripts/sweep.sh [iphone] [ipad] [mac]     (default: all three)
+#   scripts/sweep.sh [iphone] [ipad] [mac] [duo]     (default: the first three)
+#   duo: iPhone Duo's outer screen, closed, as it boots. simctl can't move the hinge: for
+#   the inner screen, boot "Facets Duo", open or half open it with the
+#   simulator tool, then SWEEP_DISPLAY=3 scripts/sweep.sh duo.
 #   SWEEP_ONLY=<regex>   only screens whose name matches, e.g. SWEEP_ONLY='^library$'
 #   SWEEP_WAIT=<seconds> settle time per screen (default 5)
 #
 # Builds once per platform into .build/DerivedData. Simulators: "Facets Shots iPhone"
-# and "Facets Shots iPad", shut down at the end if this script booted them. The Mac
+# "Facets Shots iPad" and "Facets Duo", shut down at the end if this script booted them. The Mac
 # app runs in the background with FACETS_BACKGROUND=1 and is captured by window id,
 # so it never takes focus; the Mac part refuses if any other Facets is running (the
 # debug build shares the real app's bundle id, preferences and library). On the Mac
@@ -132,7 +135,7 @@ sheet() { # platform appearance columns
 }
 
 xcodegen generate --quiet
-if (( ${platforms[(Ie)iphone]} || ${platforms[(Ie)ipad]} )); then
+if (( ${platforms[(Ie)iphone]} || ${platforms[(Ie)ipad]} || ${platforms[(Ie)duo]} )); then
     echo "Building for the simulator..."
     xcodebuild -project Facets.xcodeproj -scheme Facets -destination "generic/platform=iOS Simulator" \
         -derivedDataPath .build/DerivedData build -quiet 2>&1 | grep -v appintentsmetadataprocessor || true
@@ -172,7 +175,9 @@ sweep_sim() { # platform simulator-name columns
         if (( ${booted[(Ie)$udid]} )); then shutdown_sim "$udid"; fi
         return 1
     fi
-    local appearance n entry screen settings setting vars
+    local appearance n entry screen settings setting vars display=()
+    # The Duo has two screens, so a capture must name one.
+    [[ $platform != duo ]] || display=(--display=${SWEEP_DISPLAY:-1})
     for appearance in $appearances; do
         limit xcrun simctl ui "$udid" appearance "$appearance"
         fresh "$platform" "$appearance"
@@ -187,7 +192,7 @@ sweep_sim() { # platform simulator-name columns
             for setting in ${=settings}; do vars+=("SIMCTL_CHILD_$setting"); done
             limit env $vars xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE" >/dev/null
             sleep "$WAIT"
-            limit xcrun simctl io "$udid" screenshot "$OUT/$platform/$appearance/$(printf %02d $n)-$screen.png" >/dev/null 2>&1
+            limit xcrun simctl io "$udid" screenshot $display "$OUT/$platform/$appearance/$(printf %02d $n)-$screen.png" >/dev/null 2>&1
             echo "$platform $appearance $screen"
         done
         limit xcrun simctl terminate "$udid" "$BUNDLE" 2>/dev/null || true
@@ -255,8 +260,9 @@ for platform in $platforms; do
     case $platform in
         iphone) sweep_sim iphone "Facets Shots iPhone" 6 || failed+=(iphone) ;;
         ipad) sweep_sim ipad "Facets Shots iPad" 4 || failed+=(ipad) ;;
+        duo) sweep_sim duo "Facets Duo" 5 || failed+=(duo) ;;
         mac) sweep_mac || failed+=(mac) ;;
-        *) echo "Unknown platform \"$platform\" (iphone, ipad or mac)." >&2; exit 2 ;;
+        *) echo "Unknown platform \"$platform\" (iphone, ipad, duo or mac)." >&2; exit 2 ;;
     esac
 done
 df -h / | tail -1
