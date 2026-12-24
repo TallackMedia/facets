@@ -162,29 +162,38 @@ public final class SceneRenderer {
         encoder.setCullMode(.none)
         // STL and 3MF wind outward faces counter-clockwise; the section view relies on
         // telling the outside of a wall from its inside.
-        encoder.setFrontFacing(.counterClockwise)
         encoder.setTriangleFillMode(appearance.wireframe ? .lines : .fill)
         encoder.setVertexBytes(&frame, length: MemoryLayout<FrameUniforms>.stride, index: 1)
         encoder.setFragmentBytes(&frame, length: MemoryLayout<FrameUniforms>.stride, index: 1)
 
-        for part in visibleParts {
-            guard let gpu = geometries[ObjectIdentifier(part.geometry)] else { continue }
-            var color = appearance.baseColor
-            if appearance.usesFileColors, let fileColor = part.color { color = fileColor }
-            let mirrored = simd_determinant(part.transform) < 0
-            var uniforms = PartUniforms(model: part.transform, color: color, options: SIMD4(appearance.wireframe ? 1 : 0, mirrored ? 1 : 0, 0, 0))
-            // Paint wins ties with coincident faces of its own object (see isPaint).
-            if part.isPaint { encoder.setDepthBias(-8, slopeScale: -2, clamp: 0) }
-            encoder.setVertexBuffer(gpu.positions, offset: 0, index: 0)
-            encoder.setVertexBytes(&uniforms, length: MemoryLayout<PartUniforms>.stride, index: 2)
-            encoder.setFragmentBytes(&uniforms, length: MemoryLayout<PartUniforms>.stride, index: 2)
-            if let indices = gpu.indices {
-                encoder.drawIndexedPrimitives(type: .triangle, indexCount: gpu.count, indexType: .uint32, indexBuffer: indices, indexBufferOffset: 0)
-            } else {
-                encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: gpu.count)
+        // Solids that touch have two faces in one place, one facing in and one out, and a
+        // cut can open onto both. So the inward faces are drawn on their own, set back a
+        // hair, and the outward ones win; otherwise the two show in streaks.
+        let passes: [MTLCullMode] = appearance.sectionHeight == nil ? [.none] : [.front, .back]
+        for culled in passes {
+            encoder.setCullMode(culled)
+            for part in visibleParts {
+                guard let gpu = geometries[ObjectIdentifier(part.geometry)] else { continue }
+                var color = appearance.baseColor
+                if appearance.usesFileColors, let fileColor = part.color { color = fileColor }
+                let mirrored = simd_determinant(part.transform) < 0
+                // A mirrored part's outward faces wind the other way, for the culling too.
+                encoder.setFrontFacing(mirrored ? .clockwise : .counterClockwise)
+                var uniforms = PartUniforms(model: part.transform, color: color, options: SIMD4(appearance.wireframe ? 1 : 0, culled == .front ? 1e-4 : 0, 0, 0))
+                // Paint wins ties with coincident faces of its own object (see isPaint).
+                if part.isPaint { encoder.setDepthBias(-8, slopeScale: -2, clamp: 0) }
+                encoder.setVertexBuffer(gpu.positions, offset: 0, index: 0)
+                encoder.setVertexBytes(&uniforms, length: MemoryLayout<PartUniforms>.stride, index: 2)
+                encoder.setFragmentBytes(&uniforms, length: MemoryLayout<PartUniforms>.stride, index: 2)
+                if let indices = gpu.indices {
+                    encoder.drawIndexedPrimitives(type: .triangle, indexCount: gpu.count, indexType: .uint32, indexBuffer: indices, indexBufferOffset: 0)
+                } else {
+                    encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: gpu.count)
+                }
+                if part.isPaint { encoder.setDepthBias(0, slopeScale: 0, clamp: 0) }
             }
-            if part.isPaint { encoder.setDepthBias(0, slopeScale: 0, clamp: 0) }
         }
+        encoder.setCullMode(.none)
         encoder.setTriangleFillMode(.fill)
 
         if appearance.showsGrid, let grid {

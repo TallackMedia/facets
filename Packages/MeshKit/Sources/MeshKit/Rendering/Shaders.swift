@@ -21,7 +21,7 @@ enum ShaderSource {
     struct Part {
         float4x4 model;
         float4 color;
-        float4 options; // x: 1 for wireframe lines, y: 1 when the transform mirrors
+        float4 options; // x: 1 for wireframe lines, y: how far to set back, as a share of the distance
     };
 
     struct MeshOut {
@@ -39,7 +39,8 @@ enum ShaderSource {
         float4 viewPosition = frame.view * world;
         out.viewPosition = viewPosition.xyz;
         out.worldZ = world.z;
-        out.position = frame.projection * viewPosition;
+        // Straight away from the eye, so it moves in depth but not on screen.
+        out.position = frame.projection * float4(viewPosition.xyz * (1.0 + part.options.y), 1.0);
         return out;
     }
 
@@ -93,10 +94,8 @@ enum ShaderSource {
         }
         float3 base = liftDark(part.color.rgb);
         // With the top cut away, the far side of a wall shows from inside: shade it
-        // dark so walls and cavities read against the outer surface. A mirroring
-        // transform flips which side faces out.
-        bool outside = part.options.y > 0.5 ? !frontFacing : frontFacing;
-        if (!outside) {
+        // dark so walls and cavities read against the outer surface.
+        if (!frontFacing) {
             base = base * 0.28 + 0.03;
         }
         return shade(base, in.viewPosition, part);
