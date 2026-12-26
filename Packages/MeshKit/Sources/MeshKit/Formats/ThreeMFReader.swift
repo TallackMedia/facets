@@ -199,7 +199,10 @@ private struct Reader {
                 objects.append(ModelObject(id: index, name: name))
             }
         }
-        guard !parts.isEmpty else { throw ModelError.noGeometry }
+        guard !parts.isEmpty else {
+            // A sliced export (.gcode.3mf) keeps the printer's G-code and leaves the model out.
+            throw archive.paths.contains { $0.lowercased().hasSuffix(".gcode") } ? ModelError.sliced : .noGeometry
+        }
 
         // Plates list 3MF object ids; parts know their build item.
         var modelPlates: [Plate] = []

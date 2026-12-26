@@ -23,6 +23,8 @@ struct FriendlyError: Equatable {
                 self.init(.empty, "This File Is Empty", "It has no data in it. If it came from a download, try downloading it again.")
             case .noGeometry:
                 self.init(.noShapes, "Nothing to Show", "The file opened, but it has no shapes in it.")
+            case .sliced:
+                self.init(.noShapes, "This File Is Already Sliced", "It holds instructions for the printer, not a 3D model. Open the project or model it was made from instead.")
             case .tooLarge:
                 self.init(.damaged, "Too Large to Show", "This model is bigger than this device can display. Try it in your slicer, or on a Mac.")
             case .corrupt:

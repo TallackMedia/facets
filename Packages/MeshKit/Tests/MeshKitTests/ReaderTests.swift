@@ -297,6 +297,13 @@ let rels = """
         #expect(model.triangleCount == 1)
     }
 
+    /// A .gcode.3mf from Bambu Studio said "Nothing to Show", as if it were broken (25 Dec 2026).
+    @Test func slicedFileWithoutAModelSaysSo() {
+        let model = ("3D/3dmodel.model", "<model unit=\"millimeter\"><resources></resources><build/></model>")
+        #expect(throws: ModelError.sliced) { try ModelLoader.load(zip([model, ("Metadata/plate_1.gcode", "G28")]), name: "S") }
+        #expect(throws: ModelError.noGeometry) { try ModelLoader.load(zip([model]), name: "E") }
+    }
+
     @Test func notAZipFails() {
         #expect(throws: ModelError.self) { try ModelLoader.load(Data("not a zip".utf8), name: "x", fileExtension: "3mf") }
     }

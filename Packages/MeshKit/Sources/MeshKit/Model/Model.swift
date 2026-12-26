@@ -666,6 +666,8 @@ public enum ModelError: LocalizedError, Equatable {
     case emptyFile
     case corrupt(String)
     case noGeometry
+    /// A 3MF sliced for a printer: G-code, but no model.
+    case sliced
     /// More than this device (or a Quick Look extension) can hold.
     case tooLarge
 
@@ -675,6 +677,7 @@ public enum ModelError: LocalizedError, Equatable {
         case .emptyFile: "The file is empty."
         case .corrupt(let detail): "The file couldn't be read: \(detail)."
         case .noGeometry: "The file has no triangles to show."
+        case .sliced: "The file is sliced for a printer and has no model in it."
         case .tooLarge: "This model is too large to show here."
         }
     }

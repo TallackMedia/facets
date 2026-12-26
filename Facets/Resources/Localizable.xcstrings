@@ -5674,6 +5674,34 @@
         }
       }
     },
+    "It holds instructions for the printer, not a 3D model. Open the project or model it was made from instead.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sie enthält Anweisungen für den Drucker, kein 3D-Modell. Öffne stattdessen das Projekt oder Modell, aus dem sie erstellt wurde."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contiene instrucciones para la impresora, no un modelo 3D. Abre en su lugar el proyecto o el modelo con el que se creó."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il contient des instructions pour l'imprimante, pas un modèle 3D. Ouvrez plutôt le projet ou le modèle dont il est issu."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プリンタへの指示が入っており、3Dモデルは含まれていません。元のプロジェクトまたはモデルを開いてください。"
+          }
+        }
+      }
+    },
     "It may be damaged or only partly downloaded, or use a part of the format Facets doesn't read yet. Try downloading it again, or open it in your slicer.": {
       "localizations": {
         "de": {
@@ -10146,6 +10174,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "この操作のあとは復元できません。"
+          }
+        }
+      }
+    },
+    "This File Is Already Sliced": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Datei ist bereits geslict"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este archivo ya está laminado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce fichier est déjà tranché"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このファイルはスライス済みです"
           }
         }
       }
