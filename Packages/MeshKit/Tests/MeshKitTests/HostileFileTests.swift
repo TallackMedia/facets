@@ -124,6 +124,16 @@ struct HostileFileTests {
         #expect(SlicerBed(width: 256, depth: 256, printer: nil, plateCount: 2).origin(ofPlate: .min) == .zero)
     }
 
+    /// Every unnumbered copy listed all of its object's items again, and every plate too.
+    @Test func repeatedCopiesAndPlatesAreBounded() throws {
+        let instance = "<model_instance><metadata key=\"object_id\" value=\"1\"/></model_instance>"
+        let plates = "<plate>\(String(repeating: instance, count: 20_000))</plate>" + String(repeating: "<plate>\(instance)</plate>", count: 1_500)
+        let items = String(repeating: "<item objectid=\"1\"/>", count: 500)
+        let model = try ModelLoader.load(package("<resources><object id=\"1\" type=\"model\">\(cubeMeshXML())</object></resources><build>\(items)</build>", settings: plates), name: "File")
+        #expect(model.plates.count == 1000)
+        #expect(model.plates[0].objectIDs.count == 500)
+    }
+
     /// A transform wasn't checked as coordinates are: bounds went infinite, and Auto
     /// Orient then stopped the app. The good part beside it still loads.
     @Test(arguments: ["1e39 0 0 0 1 0 0 0 1 0 0 0", "1e30 0 0 0 1e30 0 0 0 1e30 0 0 0", "1 0 0 0 1 0 0 0 1 0 0 1e20", "1e6 0 0 0 1e6 0 0 0 1e6 9.9e6 0 0"])

@@ -125,6 +125,8 @@ private struct Reader {
     var inflated = 0
     /// Real slicer configs are well under this; a huge one costs gigabytes to parse.
     static let configLimit = 8_000_000
+    /// Far past any slicer's (Bambu Studio stops at 36): each plate lists its items.
+    static let plateLimit = 1000
 
     init(archive: ZipArchive) {
         self.archive = archive
@@ -216,11 +218,17 @@ private struct Reader {
         var modelPlates: [Plate] = []
         for (n, plate) in plates.enumerated() {
             // A copy's number counts through its object's build items, in file order.
-            let items = Set(plate.instances.flatMap { instance -> [Int] in
-                let copies = copiesOf[instance.objectID] ?? []
-                guard let copy = instance.copy, copies.indices.contains(copy) else { return copies }
-                return [copies[copy]]
-            })
+            var items: Set<Int> = []
+            // Objects taken whole, once each however often a file repeats them.
+            var whole: Set<Int> = []
+            for instance in plate.instances {
+                guard let copies = copiesOf[instance.objectID] else { continue }
+                if let copy = instance.copy, copies.indices.contains(copy) {
+                    items.insert(copies[copy])
+                } else if whole.insert(instance.objectID).inserted {
+                    items.formUnion(copies)
+                }
+            }
             guard !items.isEmpty else { continue }
             modelPlates.append(Plate(id: plate.id ?? n + 1, name: plate.name, objectIDs: items))
         }
@@ -488,7 +496,7 @@ private struct Reader {
                         if let id = instance.objectID { plate?.instances.append((id, instance.copy)) }
                         inInstance = false
                     } else if scanner.isName(name, "plate") {
-                        if let plate { plates.append(plate) }
+                        if let plate, plates.count < Self.plateLimit { plates.append(plate) }
                         plate = nil
                     }
                 }
