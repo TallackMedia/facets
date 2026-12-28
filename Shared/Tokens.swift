@@ -156,6 +156,8 @@ enum Motion {
     static let handoff: Double = 0.2
     /// How long a load runs before "Opening…" shows, so a quick one never flashes it.
     static let spinnerDelay = Duration.milliseconds(400)
+    /// How long the library's picture stands in alone before "Opening…" shows over it.
+    static let slowLoadDelay = Duration.seconds(1.5)
     /// How long Quick Look waits for the system's thumbnail before showing "Loading…" instead.
     static let thumbnailWait = Duration.milliseconds(300)
 

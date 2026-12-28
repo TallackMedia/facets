@@ -441,7 +441,7 @@ public struct SlicerBed: Sendable, Equatable {
     /// −Y, each step 1.2 bed-widths (the slicers' 1/5 plate gap). Checked against real
     /// multi-plate projects on 256 and 350 × 320 mm beds.
     public func origin(ofPlate plateID: Int) -> SIMD2<Float> {
-        let index = max(plateID - 1, 0)
+        let index = max(plateID, 1) - 1
         let columns = Int(Float(plateCount).squareRoot().rounded(.up))
         let column = index % max(columns, 1), row = index / max(columns, 1)
         return SIMD2(Float(column) * width * 1.2, -Float(row) * depth * 1.2)

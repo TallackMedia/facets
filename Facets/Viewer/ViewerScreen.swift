@@ -50,6 +50,8 @@ struct ViewerScreen: View {
     @State private var placeholder: PlatformImage?
     /// "Opening…" waits a moment, so a quick load (or the picture arriving) never flashes it.
     @State private var showsSpinner = false
+    /// Loading so long that even the picture needs "Opening…" over it.
+    @State private var showsSlowLoad = false
     @State private var isAccessing = false
     @State private var isSaved = false
     @State private var saveError: String?
@@ -132,16 +134,24 @@ struct ViewerScreen: View {
         }
     }
 
+    /// "Opening…", soon where there's nothing else to see, and over the library's picture
+    /// once that has stood there long enough to look stuck.
+    @ViewBuilder
+    private var loadingSign: some View {
+        if case .loading = phase, placeholder == nil ? showsSpinner : showsSlowLoad {
+            // Primary: the style's own grey is faint over a coloured model.
+            ProgressView { Text("Opening \(displayName)…").foregroundStyle(.primary) }
+                .glassCard(padding: CardPadding.loading, cornerRadius: Radius.overlay, maxWidth: nil, margin: 0)
+        }
+    }
+
     /// The model, its chips and panels, and the toolbar.
     private var viewerStage: some View {
         ZStack {
             ViewerBackground(pureBlack: settings.pureBlack)
             switch phase {
             case .loading:
-                if placeholder == nil, showsSpinner {
-                    ProgressView("Opening \(displayName)…")
-                        .glassCard(padding: CardPadding.loading, cornerRadius: Radius.overlay, maxWidth: nil, margin: 0)
-                }
+                EmptyView() // `loadingSign`, over the picture
             case .failed(let error):
                 ContentUnavailableView {
                     Label(error.title, systemImage: Symbol.failed)
@@ -178,6 +188,7 @@ struct ViewerScreen: View {
                     bottomObscured: obscured,
                     trailingObscured: obscuredAtSide,
                     topObscured: obscuredByChip,
+                    words: .localized,
                     tool: tool?.canvasTool ?? .none,
                     markers: tool == .measure ? measurePoints : [],
                     onSurfaceTap: { hit, point in surfaceTapped(hit, point, in: model) },
@@ -193,6 +204,7 @@ struct ViewerScreen: View {
             }
         }
         .overlay { loadingPicture }
+        .overlay { loadingSign }
         .overlay(alignment: .top) { topOverlay.clearOfFold() }
         .animation(Motion.animation(Motion.panel, reduceMotion: reduceMotion), value: unitSuggestions)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewHeight = max($0, 1) }
@@ -240,6 +252,10 @@ struct ViewerScreen: View {
         .task {
             try? await Task.sleep(for: Motion.spinnerDelay)
             showsSpinner = true
+        }
+        .task {
+            try? await Task.sleep(for: Motion.slowLoadDelay)
+            showsSlowLoad = true
         }
         .onDisappear {
             if isAccessing {
@@ -314,7 +330,7 @@ struct ViewerScreen: View {
                     saveToLibrary()
                 }
                 .contentTransition(.symbolEffect(.replace))
-                .disabled(isSaved)
+                .disabled(isSaved || library.saving.contains(file.url))
             }
         }
         if isLoaded {
@@ -614,12 +630,12 @@ struct ViewerScreen: View {
 
     // MARK: Units
 
-    private var unitKey: String { UnitChoices.key(for: file, size: fileSize) }
+    private var unitKey: String { UnitChoices.key(for: file.url, size: fileSize) }
 
     /// STL and OBJ don't say their unit. A model under 2 mm across was almost
     /// certainly saved in metres or inches: apply what the user chose before, or ask.
     private func checkUnits(of model: Model3D) {
-        guard [.stl, .asciiSTL, .obj].contains(model.format) else { return }
+        guard UnitChoices.applies(to: model.format) else { return }
         if let factor = UnitChoices.factor(for: unitKey) {
             if factor != 1 { rescale(to: factor) }
             return
@@ -994,6 +1010,10 @@ struct ViewerScreen: View {
         let wasInCloud = values?.ubiquitousItemDownloadingStatus.map { !ICloudFile.isDownloaded(status: $0) } ?? false
         recents.record(file)
         do {
+            #if DEBUG
+            // FACETS_SLOW=<seconds> holds the load, to see what a slow one shows.
+            if let wait = ProcessInfo.processInfo.environment["FACETS_SLOW"].flatMap(Double.init) { try? await Task.sleep(for: .seconds(wait)) }
+            #endif
             let model = try await Task.detached(priority: .userInitiated) {
                 try Self.loadForViewing(url)
             }.value

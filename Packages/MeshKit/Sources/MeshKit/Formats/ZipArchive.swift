@@ -2,7 +2,8 @@ import Compression
 import Foundation
 
 /// The read side of ZIP, enough for 3MF packages: stored and deflated entries, and
-/// ZIP64 for archives over 4 GB or with huge entries. The file is memory-mapped and
+/// ZIP64 for archives over 4 GB or with huge entries. The file is memory-mapped
+/// where that's safe (not on a disk that can go away) and
 /// only the entries asked for are inflated.
 public struct ZipArchive: Sendable {
     struct Entry: Sendable {
@@ -19,7 +20,7 @@ public struct ZipArchive: Sendable {
     private let folded: [String: String]
 
     public init(url: URL) throws {
-        try self.init(data: Data(contentsOf: url, options: .alwaysMapped))
+        try self.init(data: Data(contentsOf: url, options: .mappedIfSafe))
     }
 
     public init(data: Data) throws {

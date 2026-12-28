@@ -338,6 +338,7 @@ struct FolderView: View {
                         .disabled(true)
                 } else {
                     Button("Save to Library", systemImage: Symbol.saveToLibrary) { save(item) }
+                        .disabled(library.saving.contains(item.url))
                 }
             }
         } else {
@@ -419,7 +420,7 @@ struct FolderView: View {
             undoManager?.registerUndo(withTarget: library) { _ in
                 MainActor.assumeIsolated { undo() }
             }
-            undoManager?.setActionName("Delete \(name)")
+            undoManager?.setActionName(String(localized: "Delete \(name)"))
             toasts.show(String(localized: "Deleted \"\(name)\"", comment: "Toast after deleting, with the item's name"), symbol: Symbol.deleted, actionTitle: String(localized: "Undo"), action: undo)
             #if os(macOS)
             selection.subtract(items.map(\.url))

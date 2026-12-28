@@ -61,6 +61,8 @@ enum ByteScan {
         return Float(negative ? -value : value)
     }
 
+    /// Nil past what an Int holds: digits left to wrap round could reach Int.min, whose
+    /// negative doesn't exist, and stop the app.
     static func parseInt(_ p: UnsafeRawBufferPointer, _ range: Range<Int>) -> Int? {
         var j = range.lowerBound
         let end = range.upperBound
@@ -70,7 +72,10 @@ enum ByteScan {
         var value = 0
         var saw = false
         while j < end, p[j] >= 0x30, p[j] <= 0x39 {
-            value = value &* 10 &+ Int(p[j] - 0x30)
+            let (tens, over) = value.multipliedReportingOverflow(by: 10)
+            let (next, past) = tens.addingReportingOverflow(Int(p[j] - 0x30))
+            guard !over, !past else { return nil }
+            value = next
             saw = true
             j += 1
         }

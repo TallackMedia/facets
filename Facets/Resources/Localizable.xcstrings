@@ -4886,6 +4886,35 @@
         }
       }
     },
+    "Front view": {
+      "comment": "VoiceOver action on a 3D model",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ansicht von vorne"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista frontal"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vue de face"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正面から表示"
+          }
+        }
+      }
+    },
     "General": {
       "comment": "Mac Settings tab: general options",
       "localizations": {
@@ -5586,6 +5615,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "等角"
+          }
+        }
+      }
+    },
+    "Isometric view": {
+      "comment": "VoiceOver action on a 3D model",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isometrische Ansicht"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista isométrica"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vue isométrique"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等角で表示"
           }
         }
       }
@@ -10402,6 +10460,64 @@
         }
       }
     },
+    "Tilt down": {
+      "comment": "VoiceOver action on a 3D model",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach unten neigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inclinar hacia abajo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incliner vers le bas"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下に傾ける"
+          }
+        }
+      }
+    },
+    "Tilt up": {
+      "comment": "VoiceOver action on a 3D model",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach oben neigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inclinar hacia arriba"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incliner vers le haut"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上に傾ける"
+          }
+        }
+      }
+    },
     "Tip": {
       "localizations": {
         "de": {
@@ -10820,6 +10936,35 @@
         }
       }
     },
+    "Top view": {
+      "comment": "VoiceOver action on a 3D model",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ansicht von oben"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista superior"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vue de dessus"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上から表示"
+          }
+        }
+      }
+    },
     "Touch the model again and lift your finger on the second point.": {
       "localizations": {
         "de": {
@@ -10900,6 +11045,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "モデルに直接触れ、1つ目の点の位置で指を離します。点は近くの角にスナップします。"
+          }
+        }
+      }
+    },
+    "Touch the model directly to pick a point.": {
+      "comment": "VoiceOver hint on a 3D model while a tool is open",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Berühre das Modell direkt, um einen Punkt auszuwählen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca el modelo directamente para elegir un punto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touchez directement le modèle pour choisir un point."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルに直接触れて点を選択します。"
           }
         }
       }
@@ -11068,6 +11242,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "ヒントをオフにする"
+          }
+        }
+      }
+    },
+    "Turn left": {
+      "comment": "VoiceOver action on a 3D model",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach links drehen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Girar a la izquierda"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tourner à gauche"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左に回転"
+          }
+        }
+      }
+    },
+    "Turn right": {
+      "comment": "VoiceOver action on a 3D model",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach rechts drehen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Girar a la derecha"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tourner à droite"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右に回転"
           }
         }
       }

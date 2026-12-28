@@ -47,6 +47,11 @@ final class FileLibrary {
     /// Bumped after every change made through the app, so open folders reload.
     private(set) var revision = 0
 
+    /// Files being copied in by Save to Library, so a second tap can't copy one twice.
+    private(set) var saving: Set<URL> = []
+    /// Told of each rename and move, as paths below the root (Recents follows them).
+    @ObservationIgnored var onRelocate: ((_ from: String, _ to: String) -> Void)?
+
     private let fileManager = FileManager.default
     /// The bump already scheduled for outside changes (noteExternalChange).
     @ObservationIgnored private var externalChange: Task<Void, Never>?
@@ -191,7 +196,7 @@ final class FileLibrary {
     // MARK: Changes
 
     @discardableResult
-    func createFolder(in folder: URL, named name: String = "New Folder") throws -> URL {
+    func createFolder(in folder: URL, named name: String = String(localized: "New Folder")) throws -> URL {
         let url = uniqueURL(for: name, in: folder)
         try Self.coordinatedWrite(url) { try FileManager.default.createDirectory(at: $0, withIntermediateDirectories: false) }
         revision += 1
@@ -210,6 +215,7 @@ final class FileLibrary {
         // the file itself, so step through a temporary name instead of making "Name 2".
         // (On a case-sensitive one another file may really have it; then it's taken.)
         let destination = folder.appending(path: fileName)
+        let old = LibraryLocation.relativePath(of: item.url, in: root)
         if fileName.lowercased() == item.url.lastPathComponent.lowercased(),
            !fileManager.fileExists(atPath: destination.path) || Self.isSameFile(destination, item.url) {
             let temporary = folder.appending(path: ".\(UUID().uuidString)")
@@ -221,13 +227,21 @@ final class FileLibrary {
                 try? Self.coordinatedMove(temporary, to: item.url)
                 throw error
             }
+            relocated(from: old, to: destination)
             revision += 1
             return destination
         }
         let unique = uniqueURL(for: fileName, in: folder)
         try Self.coordinatedMove(item.url, to: unique)
+        relocated(from: old, to: unique)
         revision += 1
         return unique
+    }
+
+    /// `old` is worked out before the move, while the file is there to resolve.
+    private func relocated(from old: String?, to url: URL) {
+        guard let old, let new = LibraryLocation.relativePath(of: url, in: root) else { return }
+        onRelocate?(old, new)
     }
 
     /// A name the library lists: no leading dots (hidden files), and not Inbox at the
@@ -462,9 +476,12 @@ final class FileLibrary {
     }
 
     /// Copies a model from outside the library into its top folder. Returns the name
-    /// it was saved under, as a title shows it ("Saved to Library as …").
+    /// it was saved under, as a title shows it ("Saved to Library as …"), or nil if this
+    /// one is already being saved.
     func saveCopy(of url: URL) async throws -> String? {
-        try await importFiles([url], into: root).first.map { Format.title(of: $0) }
+        guard saving.insert(url).inserted else { return nil }
+        defer { saving.remove(url) }
+        return try await importFiles([url], into: root).first.map { Format.title(of: $0) }
     }
 
     func move(_ items: [LibraryItem], to folder: URL) throws {
@@ -476,7 +493,10 @@ final class FileLibrary {
             if item.isFolder, target == source || target.hasPrefix(source + "/") {
                 throw CocoaError(.fileWriteInvalidFileName, userInfo: [NSLocalizedDescriptionKey: String(localized: "A folder can't go inside itself.")])
             }
-            try Self.coordinatedMove(item.url, to: uniqueURL(for: visibleName(item.url.lastPathComponent, in: folder), in: folder))
+            let old = LibraryLocation.relativePath(of: item.url, in: root)
+            let destination = uniqueURL(for: visibleName(item.url.lastPathComponent, in: folder), in: folder)
+            try Self.coordinatedMove(item.url, to: destination)
+            relocated(from: old, to: destination)
         }
     }
 

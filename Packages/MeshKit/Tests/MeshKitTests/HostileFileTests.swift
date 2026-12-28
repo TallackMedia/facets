@@ -95,4 +95,61 @@ struct HostileFileTests {
         #expect(model.parts.count <= 10_000)
         #expect(model.triangleCount == 20_000)
     }
+
+    private func package(_ body: String, settings: String? = nil) -> Data {
+        var files = [("_rels/.rels", rels), ("3D/3dmodel.model", "<model unit=\"millimeter\">\(body)</model>")]
+        if let settings { files.append(("Metadata/model_settings.config", "<config>\(settings)</config>")) }
+        return zip(files)
+    }
+
+    /// Digits that wrapped round to Int.min had no negative, and stopped the app.
+    @Test(arguments: ["-9223372036854775808", "9223372036854775808", "99999999999999999999999"])
+    func integersPastTheRangeAreIgnored(_ number: String) throws {
+        let model = try ModelLoader.load(package("""
+        <resources><object id="1" type="model">\(cubeMeshXML())</object><object id="\(number)" type="model"/></resources>
+        <build><item objectid="1"/><item objectid="\(number)"/></build>
+        """), name: "File")
+        #expect(model.parts.count == 1)
+    }
+
+    @Test func plateNumbersBelowOneAreIgnored() throws {
+        func plate(_ id: String, _ object: Int) -> String {
+            "<plate><metadata key=\"plater_id\" value=\"\(id)\"/><model_instance><metadata key=\"object_id\" value=\"\(object)\"/></model_instance></plate>"
+        }
+        let model = try ModelLoader.load(package("""
+        <resources><object id="1" type="model">\(cubeMeshXML())</object><object id="2" type="model">\(cubeMeshXML())</object></resources>
+        <build><item objectid="1"/><item objectid="2"/></build>
+        """, settings: plate("-9223372036854775808", 1) + plate("0", 2)), name: "File")
+        #expect(model.plates.map(\.id) == [1, 2])
+        #expect(SlicerBed(width: 256, depth: 256, printer: nil, plateCount: 2).origin(ofPlate: .min) == .zero)
+    }
+
+    /// A transform wasn't checked as coordinates are: bounds went infinite, and Auto
+    /// Orient then stopped the app. The good part beside it still loads.
+    @Test(arguments: ["1e39 0 0 0 1 0 0 0 1 0 0 0", "1e30 0 0 0 1e30 0 0 0 1e30 0 0 0", "1 0 0 0 1 0 0 0 1 0 0 1e20", "1e6 0 0 0 1e6 0 0 0 1e6 9.9e6 0 0"])
+    func transformsOutOfRangeDropTheirPart(_ transform: String) throws {
+        let model = try ModelLoader.load(package("""
+        <resources><object id="1" type="model">\(cubeMeshXML())</object></resources>
+        <build><item objectid="1"/><item objectid="1" transform="\(transform)"/></build>
+        """), name: "File")
+        #expect(model.parts.count == 1)
+        #expect(model.bounds.size.x < 1000)
+        _ = AutoOrient.downDirection(for: model, plateID: nil, hidden: [])
+    }
+
+    /// Each in range, but multiplied together not.
+    @Test func nestedTransformsAreCheckedTogether() throws {
+        let big = "1e5 0 0 0 1e5 0 0 0 1e5 0 0 0"
+        let nested = (2...12).map { "<object id=\"\($0)\" type=\"model\"><components><component objectid=\"\($0 - 1)\" transform=\"\(big)\"/></components></object>" }.joined()
+        #expect(throws: ModelError.noGeometry) {
+            try ModelLoader.load(package("<resources><object id=\"1\" type=\"model\">\(cubeMeshXML())</object>\(nested)</resources><build><item objectid=\"12\"/></build>"), name: "File")
+        }
+    }
+
+    @Test func gridIndexTakesAnything() {
+        #expect(AutoOrient.gridIndex(.nan) == 0)
+        #expect(AutoOrient.gridIndex(.infinity) == 2_000_000_000)
+        #expect(AutoOrient.gridIndex(-1e30) == -2_000_000_000)
+        #expect(AutoOrient.gridIndex(-0.5, .down) == -1)
+    }
 }

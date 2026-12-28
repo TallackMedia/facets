@@ -17,6 +17,7 @@ import Testing
         try? FileManager.default.removeItem(at: root)
     }
 
+    @discardableResult
     private func file(_ name: String, in folder: URL? = nil) throws -> LibraryItem {
         let url = (folder ?? root).appending(path: name)
         try Data("solid x\nendsolid x\n".utf8).write(to: url)
@@ -25,6 +26,45 @@ import Testing
 
     private func listed() -> [String] {
         FileLibrary.scan(root, sort: .name, root: root).map(\.url.lastPathComponent).sorted()
+    }
+
+    /// Recents kept the old path, so a renamed or moved model vanished from it.
+    @Test func renamesAndMovesAreReported() throws {
+        var told: [[String]] = []
+        library.onRelocate = { told.append([$0, $1]) }
+        let parts = LibraryItem(url: try library.createFolder(in: root, named: "Parts"), isFolder: true, size: nil, modified: nil, childCount: nil)
+        try library.rename(try file("a.stl"), to: "b")
+        try library.rename(LibraryItem(url: root.appending(path: "b.stl"), isFolder: false, size: nil, modified: nil, childCount: nil), to: "B")
+        try file("c.stl", in: parts.url)
+        // The second can't go; the first already has, and is still reported.
+        #expect(throws: (any Error).self) { try library.move([try file("c.stl"), parts], to: parts.url) }
+        try library.rename(parts, to: "Bits")
+        #expect(told == [["a.stl", "b.stl"], ["b.stl", "B.stl"], ["c.stl", "Parts/c 2.stl"], ["Parts", "Bits"]])
+    }
+
+    @Test func pathsFollowTheirFolder() {
+        func after(_ path: String) -> String? { LibraryLocation.path(path, after: "Parts", became: "Old/Bits") }
+        #expect(after("Parts") == "Old/Bits")
+        #expect(after("Parts/a/b.stl") == "Old/Bits/a/b.stl")
+        #expect(after("Parts 2/b.stl") == nil)
+        #expect(after("a/Parts") == nil)
+    }
+
+    /// Two quick taps on Save to Library made two copies.
+    @Test func savingTwiceAtOnceCopiesOnce() async throws {
+        let outside = FileManager.default.temporaryDirectory.appending(path: "FacetsTests-\(UUID().uuidString).stl")
+        try Data("solid x\nendsolid x\n".utf8).write(to: outside)
+        defer { try? FileManager.default.removeItem(at: outside) }
+        async let first = library.saveCopy(of: outside)
+        async let second = library.saveCopy(of: outside)
+        let names = try await [first, second]
+        #expect(names.compactMap(\.self).count == 1)
+        #expect(listed().count == 1)
+        #expect(library.saving.isEmpty)
+        // Later on, on purpose, is another copy; a failure can be tried again.
+        #expect(try await library.saveCopy(of: outside) != nil)
+        await #expect(throws: (any Error).self) { try await library.saveCopy(of: root.appending(path: "gone.stl")) }
+        #expect(library.saving.isEmpty)
     }
 
     @Test func renameNeverHidesTheFile() throws {

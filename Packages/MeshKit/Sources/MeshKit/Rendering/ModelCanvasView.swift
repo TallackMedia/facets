@@ -44,6 +44,22 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
         case face
     }
 
+    /// What VoiceOver says for the canvas. English here; the app and Quick Look pass their
+    /// own language's (`CanvasWords.localized`).
+    public var words = CanvasWords() {
+        didSet {
+            guard words != oldValue else { return }
+            installAccessibilityActions()
+            updateAccessibilityHint()
+        }
+    }
+
+    private func updateAccessibilityHint() {
+        #if canImport(UIKit)
+        accessibilityHint = tool == .none ? nil : words.touchHint
+        #endif
+    }
+
     public var tool: Tool = .none {
         didSet {
             guard tool != oldValue else { return }
@@ -51,8 +67,8 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
             // A tool that needs taps on the model lets VoiceOver users touch it
             // directly; otherwise swipes keep reaching the camera actions.
             accessibilityTraits = tool == .none ? [.image] : [.image, .allowsDirectInteraction]
-            accessibilityHint = tool == .none ? nil : "Touch the model directly to pick a point."
             #endif
+            updateAccessibilityHint()
         }
     }
 
@@ -324,14 +340,14 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
     private func installAccessibilityActions() {
         let step = Float.pi / 6
         let actions: [(String, @MainActor (ModelCanvasView) -> Void)] = [
-            ("Turn left", { $0.nudge(yaw: step, pitch: 0) }),
-            ("Turn right", { $0.nudge(yaw: -step, pitch: 0) }),
-            ("Tilt up", { $0.nudge(yaw: 0, pitch: step / 2) }),
-            ("Tilt down", { $0.nudge(yaw: 0, pitch: -step / 2) }),
-            ("Front view", { $0.show(.front) }),
-            ("Top view", { $0.show(.top) }),
-            ("Isometric view", { $0.show(.isometric) }),
-            ("Fit to screen", { $0.frameModel(animated: true) }),
+            (words.turnLeft, { $0.nudge(yaw: step, pitch: 0) }),
+            (words.turnRight, { $0.nudge(yaw: -step, pitch: 0) }),
+            (words.tiltUp, { $0.nudge(yaw: 0, pitch: step / 2) }),
+            (words.tiltDown, { $0.nudge(yaw: 0, pitch: -step / 2) }),
+            (words.front, { $0.show(.front) }),
+            (words.top, { $0.show(.top) }),
+            (words.isometric, { $0.show(.isometric) }),
+            (words.fit, { $0.frameModel(animated: true) }),
         ]
         #if canImport(UIKit)
         accessibilityCustomActions = actions.map { name, perform in
@@ -459,7 +475,10 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
     /// Where a world point lands on screen, in points from the top left; nil behind
     /// the camera.
     public func screenPoint(of world: SIMD3<Float>) -> CGPoint? {
-        guard let viewProjection else { return nil }
+        viewProjection.flatMap { screenPoint(of: world, in: $0) }
+    }
+
+    private func screenPoint(of world: SIMD3<Float>, in viewProjection: simd_float4x4) -> CGPoint? {
         let clip = viewProjection * SIMD4(world, 1)
         guard clip.w > 0 else { return nil }
         let ndc = SIMD2(clip.x, clip.y) / clip.w
@@ -467,8 +486,7 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
     }
 
     /// The ray from the eye through a point on screen.
-    private func ray(through point: CGPoint) -> (origin: SIMD3<Float>, direction: SIMD3<Float>)? {
-        guard let viewProjection else { return nil }
+    private func ray(through point: CGPoint, in viewProjection: simd_float4x4) -> (origin: SIMD3<Float>, direction: SIMD3<Float>)? {
         let inverse = viewProjection.inverse
         let x = Float(point.x / bounds.width) * 2 - 1
         let y = 1 - Float(point.y / bounds.height) * 2
@@ -485,9 +503,28 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
     /// What's under a point on screen; respects the cross-section, so a cut-away top
     /// can't be picked. Runs off the main thread: a big mesh is millions of triangles.
     public func surface(at point: CGPoint) async -> SurfaceHit? {
-        guard let renderer, let model = renderer.model, let ray = ray(through: point) else { return nil }
-        let appearance = renderer.appearance
-        let step = max(renderer.focusBounds.radius * 1e-5, 1e-4)
+        guard let sight = sight(at: point) else { return nil }
+        return await surface(along: sight)
+    }
+
+    /// A tap as it was made: a pick can wait behind another, and the view may turn first.
+    private struct Sight {
+        let location: CGPoint
+        let viewProjection: simd_float4x4
+        let ray: (origin: SIMD3<Float>, direction: SIMD3<Float>)
+        let model: Model3D
+        let appearance: RenderAppearance
+        let step: Float
+    }
+
+    private func sight(at point: CGPoint) -> Sight? {
+        guard let renderer, let model = renderer.model, let viewProjection, let ray = ray(through: point, in: viewProjection) else { return nil }
+        return Sight(location: point, viewProjection: viewProjection, ray: ray, model: model, appearance: renderer.appearance,
+                     step: max(renderer.focusBounds.radius * 1e-5, 1e-4))
+    }
+
+    private func surface(along sight: Sight) async -> SurfaceHit? {
+        let (model, ray, appearance, step) = (sight.model, sight.ray, sight.appearance, sight.step)
         let work = Task.detached(priority: .userInitiated) { () -> SurfaceHit? in
             guard let cut = appearance.sectionHeight else {
                 return model.hit(origin: ray.origin, direction: ray.direction, plateID: appearance.plateID, hidden: appearance.hiddenObjects)
@@ -508,20 +545,22 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
     private func tapped(at location: CGPoint) {
         guard tool != .none else { return }
         let modelID = renderer?.model?.id
+        let sight = sight(at: location)
         // Each tap waits for the one before: a quick second point used to cancel the first (22 Nov).
         let previous = pickTask
         pickTask = Task { @MainActor in
             await previous?.value
-            let hit = await surface(at: location)
+            var hit: SurfaceHit?
+            if let sight { hit = await surface(along: sight) }
             guard renderer?.model?.id == modelID, tool != .none else { return }
-            if let hit { pick(hit, near: location) } else { onSurfaceMiss?() }
+            if let hit, let sight { pick(hit, from: sight) } else { onSurfaceMiss?() }
         }
     }
 
     /// The latest tap being resolved, after any before it.
     private var pickTask: Task<Void, Never>?
 
-    private func pick(_ hit: SurfaceHit, near location: CGPoint) {
+    private func pick(_ hit: SurfaceHit, from sight: Sight) {
         guard tool != .none else { return }
         var point = hit.point
         if tool == .measure {
@@ -532,8 +571,8 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
             var best: CGFloat = 10
             #endif
             for corner in hit.corners {
-                guard let screen = screenPoint(of: corner) else { continue }
-                let d = hypot(screen.x - location.x, screen.y - location.y)
+                guard let screen = screenPoint(of: corner, in: sight.viewProjection) else { continue }
+                let d = hypot(screen.x - sight.location.x, screen.y - sight.location.y)
                 if d < best {
                     best = d
                     point = corner
@@ -942,18 +981,20 @@ public struct ModelCanvas {
     let bottomObscured: CGFloat
     let trailingObscured: CGFloat
     let topObscured: CGFloat
+    let words: CanvasWords
     let tool: ModelCanvasView.Tool
     let markers: [SIMD3<Float>]
     let onSurfaceTap: ((SurfaceHit, SIMD3<Float>) -> Void)?
     let onSurfaceMiss: (() -> Void)?
 
-    public init(model: Model3D?, appearance: RenderAppearance, controller: ModelCanvasController? = nil, bottomObscured: CGFloat = 0, trailingObscured: CGFloat = 0, topObscured: CGFloat = 0, tool: ModelCanvasView.Tool = .none, markers: [SIMD3<Float>] = [], onSurfaceTap: ((SurfaceHit, SIMD3<Float>) -> Void)? = nil, onSurfaceMiss: (() -> Void)? = nil, onInteraction: (() -> Void)? = nil) {
+    public init(model: Model3D?, appearance: RenderAppearance, controller: ModelCanvasController? = nil, bottomObscured: CGFloat = 0, trailingObscured: CGFloat = 0, topObscured: CGFloat = 0, words: CanvasWords, tool: ModelCanvasView.Tool = .none, markers: [SIMD3<Float>] = [], onSurfaceTap: ((SurfaceHit, SIMD3<Float>) -> Void)? = nil, onSurfaceMiss: (() -> Void)? = nil, onInteraction: (() -> Void)? = nil) {
         self.model = model
         self.appearance = appearance
         self.controller = controller
         self.bottomObscured = bottomObscured
         self.trailingObscured = trailingObscured
         self.topObscured = topObscured
+        self.words = words
         self.tool = tool
         self.markers = markers
         self.onSurfaceTap = onSurfaceTap
@@ -999,6 +1040,7 @@ public struct ModelCanvas {
         view.bottomObscured = bottomObscured
         view.trailingObscured = trailingObscured
         view.topObscured = topObscured
+        view.words = words
         view.tool = tool
         view.markers = markers
         view.onSurfaceTap = onSurfaceTap

@@ -286,6 +286,8 @@ Two tests keep this honest (see [docs/consistency.md](docs/consistency.md)): `So
 | Where a drop will land (the library page, a folder's card or row) | `.dropHighlight(_:cornerRadius:inset:)` (`ModelTypes.swift`) | A dashed outline by hand |
 | The zoom from a card into the viewer | `.zoomSource(id:in:)`, `.zoomDestination(id:in:)` (`ModelTypes.swift`) | A matched transition by hand |
 | A MeshKit name on screen (preset views, plates, units) | `localizedTitle` (`MeshKitNames.swift`) | MeshKit's English `title` |
+| What VoiceOver says for a model canvas (its actions, its hint) | `CanvasWords.localized` (`CanvasWords+Localized.swift`) | MeshKit's English `CanvasWords()` |
+| A file's chosen unit, and the size it opens at | `UnitChoices` (`UnitChoices.swift`) | Measuring a file as saved where the viewer rescales it |
 | An error said in plain words | `FriendlyError` (`FriendlyError.swift`) | `error.localizedDescription` on screen |
 | A file only in iCloud | `ICloudFile` (`ICloudFile.swift`) | Parsing `.icloud` names in place |
 | Reading a model that may be in iCloud | `CoordinatedRead.model(at:)` (`CoordinatedRead.swift`) | `ModelLoader.load` without a coordinator |

@@ -108,7 +108,9 @@ private struct SlicerPart {
 private struct SlicerPlate {
     var id: Int?
     var name: String?
-    var objectIDs: [Int] = []
+    /// The copies on it: a 3MF object id, and which of that object's build items
+    /// (counted from 0; nil when the file doesn't say, for all of them).
+    var instances: [(objectID: Int, copy: Int?)] = []
 }
 
 private struct Reader {
@@ -147,8 +149,14 @@ private struct Reader {
             var leaves: [(ObjectDef, simd_float4x4, String)] = []
             flatten(object, path: itemPath, transform: item.transform, depth: 0, into: &leaves)
             var added = false
+            /// Adds a part unless its transform throws it out of range.
+            func place(_ part: ModelPart) {
+                guard Self.isInRange(part.bounds) else { return }
+                parts.append(part)
+                added = true
+            }
             for (leaf, transform, leafPath) in leaves {
-                guard let geometry = leaf.geometry, geometry.triangleCount > 0 else { continue }
+                guard let geometry = leaf.geometry, geometry.triangleCount > 0, Self.isInRange(transform) else { continue }
                 let partSettings = settings?.parts[leaf.id]
                 // Modifiers, negative volumes and support blockers shape the slice,
                 // not the print; don't draw them.
@@ -178,12 +186,11 @@ private struct Reader {
                     for state in painted.keys.sorted() {
                         guard let piece = painted[state], piece.triangleCount > 0 else { continue }
                         let pieceColor = state == 0 ? color : Self.filamentColor(state, in: filamentColors)
-                        parts.append(ModelPart(id: parts.count, name: name, geometry: piece, transform: transform, color: pieceColor, objectID: index, isPaint: state != 0))
+                        place(ModelPart(id: parts.count, name: name, geometry: piece, transform: transform, color: pieceColor, objectID: index, isPaint: state != 0))
                     }
                 } else {
-                    parts.append(ModelPart(id: parts.count, name: name, geometry: geometry, transform: transform, color: color, objectID: index))
+                    place(ModelPart(id: parts.count, name: name, geometry: geometry, transform: transform, color: color, objectID: index))
                 }
-                added = true
             }
             if added {
                 objects.append(ModelObject(id: index, name: objectName))
@@ -204,11 +211,16 @@ private struct Reader {
             throw archive.paths.contains { $0.lowercased().hasSuffix(".gcode") } ? ModelError.sliced : .noGeometry
         }
 
-        // Plates list 3MF object ids; parts know their build item.
+        // Plates list 3MF object ids and copies; parts know their build item.
+        let copiesOf = Dictionary(grouping: root.build.indices) { root.build[$0].objectID }
         var modelPlates: [Plate] = []
         for (n, plate) in plates.enumerated() {
-            let ids = Set(plate.objectIDs)
-            let items = Set(root.build.indices.filter { ids.contains(root.build[$0].objectID) })
+            // A copy's number counts through its object's build items, in file order.
+            let items = Set(plate.instances.flatMap { instance -> [Int] in
+                let copies = copiesOf[instance.objectID] ?? []
+                guard let copy = instance.copy, copies.indices.contains(copy) else { return copies }
+                return [copies[copy]]
+            })
             guard !items.isEmpty else { continue }
             modelPlates.append(Plate(id: plate.id ?? n + 1, name: plate.name, objectIDs: items))
         }
@@ -385,6 +397,23 @@ private struct Reader {
         )
     }
 
+    /// Whether a transform, with every one above it multiplied in, is one a real model
+    /// could have. The mesh's own coordinates are checked as it loads; these weren't, and
+    /// a huge one made infinite bounds that stopped the app later.
+    private static func isInRange(_ m: simd_float4x4) -> Bool {
+        [m.columns.0, m.columns.1, m.columns.2, m.columns.3].allSatisfy { isInRange(SIMD3($0.x, $0.y, $0.z)) }
+    }
+
+    private static func isInRange(_ bounds: Bounds) -> Bool {
+        isInRange(bounds.min) && isInRange(bounds.max)
+    }
+
+    /// False for NaN too: it fails every comparison.
+    private static func isInRange(_ v: SIMD3<Float>) -> Bool {
+        let limit = MeshGeometry.coordinateLimit
+        return abs(v.x) <= limit && abs(v.y) <= limit && abs(v.z) <= limit
+    }
+
     private static func unitScale(_ unit: String?) -> Float {
         switch unit?.lowercased() {
         case "micron": 0.001
@@ -408,6 +437,7 @@ private struct Reader {
             var partID: Int?
             var plate: SlicerPlate?
             var inInstance = false
+            var instance: (objectID: Int?, copy: Int?) = (nil, nil)
 
             while let event = scanner.next() {
                 switch event {
@@ -424,14 +454,17 @@ private struct Reader {
                     } else if scanner.isElement("plate") {
                         plate = SlicerPlate()
                     } else if scanner.isElement("model_instance") {
-                        inInstance = true
+                        inInstance = !scanner.element.isSelfClosing
+                        instance = (nil, nil)
                     } else if scanner.isElement("metadata"), let key = scanner.string("key") {
                         let value = scanner.string("value")
                         if var current = plate {
                             if inInstance {
-                                if key == "object_id", let id = value.flatMap({ Int($0) }) { current.objectIDs.append(id) }
+                                if key == "object_id" { instance.objectID = value.flatMap { Int($0) } }
+                                if key == "instance_id" { instance.copy = value.flatMap { Int($0) } }
                             } else if key == "plater_id" {
-                                current.id = value.flatMap { Int($0) }
+                                // Plates count from 1; anything else falls back to its place in the file.
+                                current.id = value.flatMap { Int($0) }.flatMap { $0 >= 1 ? $0 : nil }
                             } else if key == "plater_name" {
                                 current.name = value
                             }
@@ -452,6 +485,7 @@ private struct Reader {
                     } else if scanner.isName(name, "object") {
                         objectID = nil
                     } else if scanner.isName(name, "model_instance") {
+                        if let id = instance.objectID { plate?.instances.append((id, instance.copy)) }
                         inInstance = false
                     } else if scanner.isName(name, "plate") {
                         if let plate { plates.append(plate) }

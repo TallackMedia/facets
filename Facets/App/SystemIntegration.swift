@@ -218,12 +218,14 @@ struct GetModelDimensionsIntent: AppIntent {
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         let url = model.url
+        // Read before the load, as the viewer does: the unit choice is kept under it.
+        let fileSize = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init)
         let loaded = try await Task.detached(priority: .userInitiated) { try CoordinatedRead.model(at: url) }.value
         let units = MeasurementUnits.saved()
         // A multi-plate project is laid out across several plates; measure the one
         // the viewer opens on, not the whole layout.
         let plate = loaded.plates.first?.id
-        let size = loaded.bounds(of: loaded.visibleParts(plateID: plate, hidden: [])).size
+        let size = UnitChoices.openingSize(of: loaded, fileKey: UnitChoices.key(for: url, size: fileSize))
         let text = Format.dimensions(size, units: units)
         let spoken = Format.spokenDimensions(size, units: units)
         let answer = plate.map { String(localized: "Plate \($0) of \(model.name) is \(spoken).", comment: "Siri: a plate's size") }

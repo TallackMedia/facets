@@ -404,6 +404,7 @@ targets:
       # Printer verdicts carry their symbol.
       - path: Facets/UI/Symbols.swift
       - path: Facets/Settings/ViewerSettings.swift
+      - path: Facets/Viewer/UnitChoices.swift
       - path: Facets/Settings/PrinterBeds.swift
       - path: Facets/App/LibraryFingerprint.swift
       - path: Shared

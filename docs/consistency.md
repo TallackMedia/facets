@@ -83,3 +83,13 @@ around a piece, and every screen is looked at before a build goes out.
 | iPhone Duo: the model sat off centre, running under the bars at the side and, open (and on an iPhone on its side), under the size chip; half open, the My Models \| Browse switch lay across the fold | 24 Dec check, all three postures | `ViewerScreen.rail` and `topObscured`; `clearOfFold()` on the switch; `SectionTests.coveredEdgesMoveTheModel`; `scripts/sweep.sh duo` |
 | iPhone or closed iPhone Duo on its side: a tool's panel, docked at the side, hid up to half the model | 24 Dec check | `ViewerScreen.obscuredAtSide`; the Duo keeps its panel at the bottom (`dockedPanel`) |
 | A sliced file (`.gcode.3mf`) said "Nothing to Show", as if something had broken, when it holds only G-code and no model | Owner, 25 Dec (macOS) | `ModelError.sliced`, with its own message in `FriendlyError`; `ReaderTests` `slicedFileWithoutAModelSaysSo` |
+| Copies of one object on different plates: each plate showed them all | 28 Dec review | `ThreeMFReader` reads `instance_id` too; `ReaderTests` `plateShowsOnlyItsOwnCopies` |
+| The Finder's preview couldn't be turned: the faded thumbnail still took every drag | 28 Dec review | Hidden when the fade ends; `SourceRulesTests` `fadedViewsAreHidden` |
+| A crafted 3MF stopped the app: a number past the integer range, a plate number below 1, or a huge transform (then Auto Orient) | 28 Dec review | `ByteScan.parseInt`, `ThreeMFReader.isInRange`, `AutoOrient.gridIndex`; `HostileFileTests` |
+| Pulling out a disk while a model loaded could stop the app | 28 Dec review | `.mappedIfSafe`; `SourceRulesTests` `filesAreMappedOnlyWhereSafe` |
+| A renamed or moved model, or one in a renamed folder, vanished from Recents | 28 Dec review | `FileLibrary.onRelocate` to `RecentsStore.follow`; `FileLibraryTests` `renamesAndMovesAreReported`, `pathsFollowTheirFolder` |
+| Two quick taps on Save to Library made two copies | 28 Dec review | `FileLibrary.saving`; `FileLibraryTests` `savingTwiceAtOnceCopiesOnce` |
+| A slow open showed only the library's picture, as if stuck | 28 Dec review | `ViewerScreen.loadingSign` after `Motion.slowLoadDelay`; `FACETS_SLOW=<seconds>` shows it |
+| A tap waiting behind another picked with the camera as it was later | 28 Dec review | `ModelCanvasView.Sight`; `MacMeasureTests` `turningAfterAClickKeepsItsPoint` |
+| Shortcuts gave a file's size as saved, not in the unit chosen in the viewer | 28 Dec review | `UnitChoices.openingSize`; `UnitChoicesTests` |
+| VoiceOver's canvas actions, a new folder's name and Edit › Undo stayed in English | 28 Dec review | `CanvasWords.localized`; `SourceRulesTests` `canvasesSpeakTheUsersLanguage` |

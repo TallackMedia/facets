@@ -106,6 +106,19 @@ final class RecentsStore {
         return entries.contains { resolve($0)?.standardizedFileURL.path == path }
     }
 
+    /// A file or folder in the library was renamed or moved: its rows, and those of
+    /// anything inside it, go with it. Both are paths below the library's folder.
+    func follow(from old: String, to new: String) {
+        var changed = false
+        for index in entries.indices {
+            guard let path = entries[index].libraryPath.flatMap({ LibraryLocation.path($0, after: old, became: new) }) else { continue }
+            entries[index].libraryPath = path
+            entries[index].name = URL(filePath: path).deletingPathExtension().lastPathComponent
+            changed = true
+        }
+        if changed { save() }
+    }
+
     /// Removes whichever entry points at this file.
     func remove(fileAt url: URL) {
         let path = url.standardizedFileURL.path

@@ -50,6 +50,7 @@ struct FacetsApp: App {
                 .task { if !Self.isSweep { await library.purgeExpired() } }
                 .task(priority: .background) { if !Self.isSweep { await ThumbnailStore.shared.pruneStale() } }
                 .task { await library.connectToICloud() }
+                .onAppear { library.onRelocate = { [recents] in recents.follow(from: $0, to: $1) } }
         }
         #if os(macOS)
         .defaultSize(width: 1100, height: 760)
@@ -365,7 +366,7 @@ private struct SceneRoot: View {
     /// Mac, `settings` opens the Settings window), `FACETS_BED=<preset id>|none` the
     /// printer, and on a simulator `FACETS_SAMPLE=library` copies the sample into an
     /// empty library and `FACETS_DELETED=demo` puts it in an empty Recently Deleted. Other screens: FACETS_PAGE (SettingsView), FACETS_SHEET
-    /// (FolderView, ViewerScreen), FACETS_TOOL, FACETS_INFO, FACETS_PLATE and FACETS_UNITS
+    /// (FolderView, ViewerScreen), FACETS_TOOL, FACETS_INFO, FACETS_PLATE, FACETS_SLOW and FACETS_UNITS
     /// (ViewerScreen), FACETS_TIPS (FacetsTips), FACETS_BACKGROUND (BringToFront, and no
     /// launch tidying), FACETS_APPEARANCE (FacetsApp, Mac), FACETS_SHOT (StoreShots, Mac).
     private func openFromLaunchEnvironment() {

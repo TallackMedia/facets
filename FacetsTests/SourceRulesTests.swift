@@ -191,6 +191,31 @@ enum RepoSources {
         #expect(found.isEmpty, "end the sheet's content with .sheetSize() (Platform.swift): \(found)")
     }
 
+    /// A file mapped whatever it's on stops the app when its disk is pulled out mid-read.
+    @Test func filesAreMappedOnlyWhereSafe() {
+        #expect(!DesignMapTests.source.contains("options: .alwaysMapped"), "use .mappedIfSafe")
+    }
+
+    /// VoiceOver read the canvas's actions in English in every language.
+    @Test func canvasesSpeakTheUsersLanguage() {
+        let silent = RepoSources.files.filter { file in
+            file.text.components(separatedBy: "ModelCanvasView()").count > file.text.components(separatedBy: "words = .localized").count
+        }.map(\.path)
+        #expect(silent.isEmpty, "set canvas.words = .localized for each ModelCanvasView(): \(silent)")
+        let undo = Self.violations { Self.matches(#"setActionName\(""#, $0.text) }
+        #expect(undo.isEmpty, "an undo name is on screen (Edit > Undo): String(localized:): \(undo)")
+    }
+
+    /// AppKit still sends clicks to a view faded to nothing: the Finder's preview couldn't
+    /// be turned. Each fade out is followed by hiding the same view.
+    @Test func fadedViewsAreHidden() {
+        let stuck = RepoSources.files.flatMap { file in
+            file.text.matches(of: /(\w+)\.animator\(\)\.alphaValue = 0/)
+                .filter { !file.text.contains("\($0.output.1).isHidden = true") }.map { "\(file.path): \($0.output.1)" }
+        }
+        #expect(stuck.isEmpty, "hide it in the animation's completion: \(stuck)")
+    }
+
     /// The rules themselves: each catches its form, and an opt-out or a zero passes.
     @Test func rulesCatchWhatTheyShould() {
         #expect(Self.nonZeroNumbers("geometry.size.width * 0.2") == ["0.2"])

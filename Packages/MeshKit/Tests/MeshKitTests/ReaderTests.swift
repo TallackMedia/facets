@@ -297,6 +297,24 @@ let rels = """
         #expect(model.triangleCount == 1)
     }
 
+    /// Copies of one object on different plates: each plate took every copy. Bambu Studio
+    /// numbers them from 0 (`instance_id`), in the order it writes the build items.
+    @Test func plateShowsOnlyItsOwnCopies() throws {
+        func instance(_ copy: String) -> String { "<model_instance><metadata key=\"object_id\" value=\"1\"/>\(copy)</model_instance>" }
+        func number(_ n: Int) -> String { "<metadata key=\"instance_id\" value=\"\(n)\"/>" }
+        func load(_ first: String, _ second: String) throws -> Model3D {
+            let items = [0, 300, 600].map { "<item objectid=\"1\" transform=\"1 0 0 0 1 0 0 0 1 \($0) 0 0\"/>" }.joined()
+            let model = "<model unit=\"millimeter\"><resources><object id=\"1\" type=\"model\">\(cubeMeshXML())</object></resources><build>\(items)</build></model>"
+            let settings = "<config><plate><metadata key=\"plater_id\" value=\"1\"/>\(first)</plate><plate><metadata key=\"plater_id\" value=\"2\"/>\(second)</plate></config>"
+            return try ModelLoader.load(zip([("_rels/.rels", rels), ("3D/3dmodel.model", model), ("Metadata/model_settings.config", settings)]), name: "Copies")
+        }
+        let model = try load(instance(number(1)), instance(number(0)) + instance(number(2)))
+        #expect(model.plates.map(\.objectIDs) == [[1], [0, 2]])
+        #expect(model.bounds(of: model.visibleParts(plateID: 1, hidden: [])).min.x == 300)
+        // A file that doesn't number them, or numbers one that isn't there: all, as before.
+        #expect(try load(instance(""), instance(number(9))).plates.map(\.objectIDs) == [[0, 1, 2], [0, 1, 2]])
+    }
+
     /// A .gcode.3mf from Bambu Studio said "Nothing to Show", as if it were broken (25 Dec 2026).
     @Test func slicedFileWithoutAModelSaysSo() {
         let model = ("3D/3dmodel.model", "<model unit=\"millimeter\"><resources></resources><build/></model>")

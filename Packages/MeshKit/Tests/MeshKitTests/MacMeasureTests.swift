@@ -83,6 +83,22 @@ import simd
         #expect(points[0] != points[1])
     }
 
+    /// A pick can wait behind another on a big model; turning the view meanwhile moved the
+    /// point to whatever had come under the click.
+    @Test func turningAfterAClickKeepsItsPoint() async throws {
+        let canvas = try canvas()
+        canvas.tool = .measure
+        var points: [SIMD3<Float>] = []
+        canvas.onSurfaceTap = { _, point in points.append(point) }
+        let spot = CGPoint(x: 420, y: 320)
+        click(canvas, at: spot)
+        #expect(try await picks({ points.count }, reach: 1))
+        click(canvas, at: spot)
+        canvas.show(.back, animated: false) // before the pick has begun
+        #expect(try await picks({ points.count }, reach: 2))
+        #expect(points[0] == points[1])
+    }
+
     /// A click off the model used to do nothing at all; now it says it missed (22 Nov).
     @Test func clickOffTheModelReportsAMiss() async throws {
         let canvas = try canvas()

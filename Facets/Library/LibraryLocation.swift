@@ -54,6 +54,13 @@ enum LibraryLocation {
         return !includingDeleted && relative.hasPrefix(".recently-deleted/") ? nil : relative
     }
 
+    /// Where a path below the library folder is now, after `old` (it, or a folder it's
+    /// in) became `new`; nil if that didn't move it.
+    static func path(_ path: String, after old: String, became new: String) -> String? {
+        if path == old { return new }
+        return path.hasPrefix(old + "/") ? new + path.dropFirst(old.count) : nil
+    }
+
     /// In the library (and, unless `includingDeleted`, not in its Recently Deleted).
     static func contains(_ url: URL, in root: URL = current, includingDeleted: Bool = false) -> Bool {
         relativePath(of: url, in: root, includingDeleted: includingDeleted) != nil

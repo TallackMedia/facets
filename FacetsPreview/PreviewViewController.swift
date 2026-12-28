@@ -19,6 +19,7 @@ final class PreviewViewController: UIViewController, QLPreviewingController {
         // The size the system's zoom from the Files thumbnail ends at.
         canvas.fill = ModelSnapshotter.fill
         canvas.recenters = true
+        canvas.words = .localized
         view.layer.insertSublayer(backdrop, at: 0)
         canvas.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(canvas)
@@ -203,6 +204,7 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
         let stage = StageView()
         canvas.fill = ModelSnapshotter.fill
         canvas.recenters = true
+        canvas.words = .localized
         stage.onAppearanceChange = { [weak self] dark in
             self?.canvas.renderAppearance.gridColor = RenderAppearance.gridColor(dark: dark)
         }
@@ -254,6 +256,9 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
         NSAnimationContext.runAnimationGroup { context in
             context.duration = Motion.handoff
             thumbnail.animator().alphaValue = 0
+        } completionHandler: { [thumbnail] in
+            // Faded isn't gone: AppKit still gave it every drag meant for the model.
+            MainActor.assumeIsolated { thumbnail.isHidden = true }
         }
     }
 }
