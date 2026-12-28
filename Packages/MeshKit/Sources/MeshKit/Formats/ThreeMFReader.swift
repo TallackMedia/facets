@@ -216,6 +216,8 @@ private struct Reader {
         // Plates list 3MF object ids and copies; parts know their build item.
         let copiesOf = Dictionary(grouping: root.build.indices) { root.build[$0].objectID }
         var modelPlates: [Plate] = []
+        /// Items listed on all plates together: a small file could repeat a long list on each.
+        var listBudget = 1_000_000
         for (n, plate) in plates.enumerated() {
             // A copy's number counts through its object's build items, in file order.
             var items: Set<Int> = []
@@ -226,6 +228,8 @@ private struct Reader {
                 if let copy = instance.copy, copies.indices.contains(copy) {
                     items.insert(copies[copy])
                 } else if whole.insert(instance.objectID).inserted {
+                    listBudget -= copies.count
+                    guard listBudget >= 0 else { throw ModelError.tooLarge }
                     items.formUnion(copies)
                 }
             }

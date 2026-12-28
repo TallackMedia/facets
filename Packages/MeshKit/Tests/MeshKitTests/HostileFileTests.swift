@@ -132,6 +132,10 @@ struct HostileFileTests {
         let model = try ModelLoader.load(package("<resources><object id=\"1\" type=\"model\">\(cubeMeshXML())</object></resources><build>\(items)</build>", settings: plates), name: "File")
         #expect(model.plates.count == 1000)
         #expect(model.plates[0].objectIDs.count == 500)
+        // 1,000 plates of 1,500 items each are past what all plates may list together.
+        #expect(throws: ModelError.tooLarge) {
+            try ModelLoader.load(package("<resources><object id=\"1\" type=\"model\">\(cubeMeshXML())</object></resources><build>\(items)\(items)\(items)</build>", settings: plates), name: "File")
+        }
     }
 
     /// A transform wasn't checked as coordinates are: bounds went infinite, and Auto
