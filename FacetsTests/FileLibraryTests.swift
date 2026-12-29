@@ -268,6 +268,24 @@ import Testing
         #expect(FileLibrary.withChildCounts(FileLibrary.scan(root, sort: .name, root: root)).map(\.childCount) == [2])
     }
 
+    /// "File Not Found": the sending app deleted its file before it was read.
+    @Test func aReceivedFileOutlivesItsSender() async throws {
+        let sent = try file("boat.3mf", in: root).url
+        let contents = try Data(contentsOf: sent)
+        var received: ReceivedFile? = ReceivedFile(sent)
+        try FileManager.default.removeItem(at: sent)
+        let copy = try #require(await received?.copy())
+        #expect(copy.lastPathComponent == "boat.3mf")
+        #expect(try Data(contentsOf: copy) == contents)
+        // Twice gives the whole file again; let go, the copy goes too.
+        #expect(await received?.copy() == copy)
+        #expect(try Data(contentsOf: copy) == contents)
+        received = nil
+        #expect(!FileManager.default.fileExists(atPath: copy.path))
+        #expect(await ReceivedFile(sent).copy() == nil)
+        #expect(ReceivedFile(URL(filePath: "/private/var/App/tmp/a.3mf")).isTemporary && !ReceivedFile(URL(filePath: "/private/var/App/Documents/a.3mf")).isTemporary)
+    }
+
     /// A library starting on the device folder, whose iCloud answers after `delay`.
     private func starting(cloudAfter delay: Duration, copy: String = "boat.3mf") throws -> (library: FileLibrary, device: URL, cloud: URL, sent: URL) {
         let device = root.appending(path: "Device", directoryHint: .isDirectory), cloud = root.appending(path: "Cloud", directoryHint: .isDirectory)

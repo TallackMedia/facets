@@ -324,7 +324,7 @@ private struct SceneRoot: View {
             // Files, Mail, Messages and the share sheet hand files over here. On the
             // Mac, MacOpener has them all; taking them here too opened models twice.
             .onOpenURL { url in
-                Task { await router.open(url, library: library) }
+                router.open(url, library: library)
             }
             #endif
             // An open window takes the file rather than the app making a new one
@@ -413,7 +413,7 @@ private struct SceneRoot: View {
         if env["FACETS_OPEN"] == "sample", let url = SampleModels.benchy {
             router.presented = ModelFileRef(url: url, isExternal: true)
         } else if let path = env["FACETS_OPEN"], !path.isEmpty {
-            Task { await router.open(library.root.appending(path: path), library: library) }
+            router.open(library.root.appending(path: path), library: library)
         }
     }
     #endif

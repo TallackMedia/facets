@@ -299,7 +299,7 @@ struct ViewerScreen: View {
             router.presented = ModelFileRef(url: url, libraryRoot: library.root)
             #else
             // Takes this viewer's place.
-            Task { await router.open(url, library: library) }
+            router.open(url, library: library)
             #endif
         }
         .sheet(isPresented: $choosingPrinter) {
@@ -1048,9 +1048,11 @@ struct ViewerScreen: View {
             if ProcessInfo.processInfo.environment["FACETS_SHEET"] == "printers" { choosingPrinter = true }
             #endif
         } catch {
+            let error = FriendlyError(opening: error)
+            if error.kind == .missing, await router.recover(file) { return }
             placeholder = nil
             router.failed = file
-            phase = .failed(FriendlyError(opening: error))
+            phase = .failed(error)
         }
     }
 

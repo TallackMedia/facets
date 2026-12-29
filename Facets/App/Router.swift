@@ -48,15 +48,36 @@ final class Router {
     /// The last file the viewer couldn't open.
     @ObservationIgnored var failed: ModelFileRef?
 
-    /// Shows a file another app handed over.
-    func open(_ url: URL, library: FileLibrary) async {
+    /// The last file handed over, held until the next one.
+    @ObservationIgnored private var received: ReceivedFile?
+
+    /// Shows a file another app handed over. Not async: the file is held before
+    /// anything waits, as its sender may be about to delete it.
+    func open(_ url: URL, library: FileLibrary) {
         guard url.isFileURL else { return }
-        let place = await library.place(for: url)
-        var file = ModelFileRef(url: place.url, isExternal: place.isExternal)
-        // The same address again would change nothing, and leave the error up.
-        if let failed, failed.url == file.url { file.attempt = failed.attempt + 1 }
-        zoomSource = nil
-        presented = file
+        let received = ReceivedFile(url)
+        self.received = received
+        Task {
+            let place = await library.place(for: url)
+            var file = ModelFileRef(url: place.url, isExternal: place.isExternal)
+            if place.url == url, received.isTemporary, let copy = await received.copy() {
+                file = ModelFileRef(url: copy, isExternal: true)
+            }
+            // Another arrived meanwhile: that's the one to show.
+            guard self.received === received else { return }
+            // The same address again would change nothing, and leave the error up.
+            if let failed, failed.url == file.url { file.attempt = failed.attempt + 1 }
+            zoomSource = nil
+            presented = file
+        }
+    }
+
+    /// Shows what was held of a file that went before it could be read. False if there's
+    /// nothing held.
+    func recover(_ file: ModelFileRef) async -> Bool {
+        guard let received, received.url == file.url, let copy = await received.copy(), presented == file else { return false }
+        presented = ModelFileRef(url: copy, isExternal: true)
+        return true
     }
 }
 
