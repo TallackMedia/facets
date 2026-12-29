@@ -68,7 +68,7 @@ final class FileLibrary {
     /// Connecting now; whoever asks meanwhile waits for the same one.
     @ObservationIgnored private var connecting: Task<Void, Never>?
     /// The library folder is this launch's final one. Until then it can be the wrong
-    /// one: iOS hides the iCloud folder from each launch until the app asks for it.
+    /// one: iOS can keep the iCloud folder from a launch until the app asks for it.
     @ObservationIgnored private(set) var isSettled = false
     /// Where this launch put files that had an address before: top-level names moved
     /// from the device folder to iCloud, and files taken from the Inbox.
@@ -103,7 +103,9 @@ final class FileLibrary {
     }
 
     private func connect() async {
+        let start = location
         defer {
+            Logger(subsystem: "Facets", category: "library").notice("Library started on \(String(describing: start), privacy: .public), now on \(String(describing: self.location), privacy: .public), \(self.movedToCloud.count) moved to iCloud")
             isSettled = true
             connecting = nil
         }

@@ -9,6 +9,9 @@ struct ModelFileRef: Identifiable, Hashable, Codable {
     let isExternal: Bool
     /// Goes up when a file that couldn't be opened is sent again, so it's tried again.
     var attempt = 0
+    /// Not `attempt`: the Mac saves this with each window, and ones saved before it
+    /// existed must still open.
+    private enum CodingKeys: CodingKey { case url, isExternal }
 
     var id: Self { self }
     var name: String { url.deletingPathExtension().lastPathComponent }
