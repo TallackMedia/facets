@@ -276,6 +276,7 @@ import Testing
         try FileManager.default.removeItem(at: sent)
         let copy = try #require(await received?.copy())
         #expect(copy.lastPathComponent == "boat.3mf")
+        #expect(ReceivedFile.isCopy(copy) && !ReceivedFile.isCopy(sent))
         #expect(try Data(contentsOf: copy) == contents)
         // Twice gives the whole file again; let go, the copy goes too.
         #expect(await received?.copy() == copy)

@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import Observation
+import OSLog
 
 /// A model file to show, and whether it lives outside the app (opened in place from
 /// Files or another app), which means it needs security-scoped access.
@@ -59,6 +60,7 @@ final class Router {
         self.received = received
         Task {
             let place = await library.place(for: url)
+            Logger(subsystem: "Facets", category: "open").notice("Handed a file: \(place.url != url ? "library copy" : received.isTemporary ? "temporary" : "in place", privacy: .public)")
             var file = ModelFileRef(url: place.url, isExternal: place.isExternal)
             if place.url == url, received.isTemporary, let copy = await received.copy() {
                 file = ModelFileRef(url: copy, isExternal: true)

@@ -215,6 +215,14 @@ enum RepoSources {
         #expect(shared.isEmpty, "give the presented ViewerScreen .id(file): \(shared)")
     }
 
+    /// "File Not Found": a sender can delete its file while the app waits, so it's held first.
+    @Test func aSentFileIsHeldBeforeAnythingWaits() throws {
+        let router = try #require(RepoSources.files.first { $0.path.hasSuffix("App/Router.swift") }?.text)
+        let open = try #require(router.firstRange(of: "func open(_ url: URL, library: FileLibrary) {"), "keep Router.open synchronous")
+        let held = try #require(router[open.upperBound...].firstRange(of: "ReceivedFile(url)"))
+        #expect(!router[open.upperBound..<held.lowerBound].contains(/await|Task/))
+    }
+
     /// AppKit still sends clicks to a view faded to nothing: the Finder's preview couldn't
     /// be turned. Each fade out is followed by hiding the same view.
     @Test func fadedViewsAreHidden() {

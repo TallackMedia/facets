@@ -6,21 +6,36 @@ import Foundation
 nonisolated final class ReceivedFile: Sendable {
     let url: URL
     private let isScoped: Bool
-    private let descriptor: Int32
-    private let folder = FileManager.default.temporaryDirectory.appending(path: "Received-\(UUID().uuidString)", directoryHint: .isDirectory)
+    private let descriptor: Task<Int32, Never>
+    private static let prefix = "Received-"
+    private let folder = FileManager.default.temporaryDirectory.appending(path: prefix + UUID().uuidString, directoryHint: .isDirectory)
 
-    /// Only opens it: nothing is read or downloaded, so this is safe on the main thread.
+    /// Opened off the main thread: one only in iCloud or on a server may take a while.
     init(_ url: URL) {
         self.url = url
         isScoped = url.startAccessingSecurityScopedResource() // rule-ok: held until the next file arrives; stopped in deinit
-        descriptor = Darwin.open(url.path, O_RDONLY | O_CLOEXEC)
+        descriptor = Task.detached(priority: .userInitiated) { Darwin.open(url.path, O_RDONLY | O_CLOEXEC) }
     }
 
     deinit {
-        if descriptor >= 0 { close(descriptor) }
-        if isScoped { url.stopAccessingSecurityScopedResource() }
+        Task.detached { [descriptor, isScoped, url] in
+            let descriptor = await descriptor.value
+            if descriptor >= 0 { close(descriptor) }
+            if isScoped { url.stopAccessingSecurityScopedResource() }
+        }
         try? FileManager.default.removeItem(at: folder)
     }
+
+    /// Copies left by a launch that was ended with one showing.
+    static func removeLeftovers() {
+        let folder = FileManager.default.temporaryDirectory
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasPrefix(prefix) {
+            try? FileManager.default.removeItem(at: folder.appending(path: name))
+        }
+    }
+
+    /// Whether it's one of these copies, which don't last.
+    static func isCopy(_ url: URL) -> Bool { url.deletingLastPathComponent().lastPathComponent.hasPrefix(prefix) }
 
     /// In a temporary folder, so not there for long.
     var isTemporary: Bool { !Set(url.pathComponents).isDisjoint(with: ["tmp", "Caches"]) }
@@ -28,6 +43,7 @@ nonisolated final class ReceivedFile: Sendable {
     /// A copy under the same name, there until this is let go; nil if there was
     /// nothing to hold or no room.
     @concurrent func copy() async -> URL? {
+        let descriptor = await descriptor.value
         guard descriptor >= 0 else { return nil }
         let copy = folder.appending(path: url.lastPathComponent)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

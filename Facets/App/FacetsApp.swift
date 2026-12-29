@@ -18,6 +18,9 @@ struct FacetsApp: App {
         StoreShots.prepare()
         #endif
         FacetsTips.configure()
+        #if os(iOS)
+        ReceivedFile.removeLeftovers()
+        #endif
         #if os(macOS) && DEBUG
         // FACETS_APPEARANCE=light|dark: this app's own appearance, for the visual sweep
         // (the system's is left alone).

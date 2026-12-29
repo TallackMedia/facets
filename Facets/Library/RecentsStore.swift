@@ -34,7 +34,7 @@ final class RecentsStore {
 
     /// Call while the URL is accessible (inside its security scope).
     func record(_ file: ModelFileRef) {
-        guard !SampleModels.isSample(file.url) else { return }
+        guard !SampleModels.isSample(file.url), !ReceivedFile.isCopy(file.url) else { return }
         guard let bookmark = try? Bookmark.make(file.url) else { return }
         let path = file.url.standardizedFileURL.path
         let libraryPath = LibraryLocation.relativePath(of: file.url)
