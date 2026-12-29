@@ -1051,7 +1051,8 @@ struct ViewerScreen: View {
             let error = FriendlyError(opening: error)
             if error.kind == .missing, await router.recover(file) { return }
             placeholder = nil
-            router.failed = file
+            // Not if another has taken its place: that one may have failed too.
+            if router.presented == file { router.failed = file }
             phase = .failed(error)
         }
     }

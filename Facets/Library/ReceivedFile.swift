@@ -37,8 +37,9 @@ nonisolated final class ReceivedFile: Sendable {
     /// Whether it's one of these copies, which don't last.
     static func isCopy(_ url: URL) -> Bool { url.deletingLastPathComponent().lastPathComponent.hasPrefix(prefix) }
 
-    /// In a temporary folder, so not there for long.
-    var isTemporary: Bool { !Set(url.pathComponents).isDisjoint(with: ["tmp", "Caches"]) }
+    /// In an app's temporary folder, so not there for long. (Someone's own folder can
+    /// be called "tmp" too.)
+    var isTemporary: Bool { url.path.contains(/\/Containers\/(Data|Shared)\/\w+\/[^\/]+\/(tmp|Library\/Caches)\//) }
 
     /// A copy under the same name, there until this is let go; nil if there was
     /// nothing to hold or no room.

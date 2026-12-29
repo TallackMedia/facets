@@ -98,7 +98,8 @@ final class FileLibrary {
         guard !isSettled else { return true }
         Task { await connectToICloud() }
         let end = ContinuousClock.now + limit
-        while !isSettled, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(20)) }
+        // Cancelled, the sleep returns at once: without the check this would spin.
+        while !isSettled, !Task.isCancelled, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(20)) }
         return isSettled
     }
 

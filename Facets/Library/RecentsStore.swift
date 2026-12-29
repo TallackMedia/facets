@@ -37,7 +37,8 @@ final class RecentsStore {
         guard !SampleModels.isSample(file.url), !ReceivedFile.isCopy(file.url) else { return }
         guard let bookmark = try? Bookmark.make(file.url) else { return }
         let path = file.url.standardizedFileURL.path
-        let libraryPath = LibraryLocation.relativePath(of: file.url)
+        // Not for one read from the Inbox: the library can move and leave it behind.
+        let libraryPath = file.isExternal ? nil : LibraryLocation.relativePath(of: file.url)
         // The same file, however it was remembered, and dead rows of the same name
         // (left from before the container moved). Each bookmark resolved once: this
         // runs on the main thread as a model opens.

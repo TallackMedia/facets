@@ -56,7 +56,7 @@ struct RecentsView: View {
     }
 
     private func open(_ entry: RecentsStore.Entry) async {
-        await library.settle()
+        if !entry.isExternal { await library.settle() }
         guard let url = recents.resolve(entry), recents.isAvailable(entry) else {
             missing = entry
             return
@@ -105,7 +105,7 @@ private struct RecentRow: View {
         .accessibilityHint(isAvailable ? "Opens the model" : "Offers to remove it from Recents")
         .task(id: entry) {
             // Until then, every library file looks deleted.
-            await library.settle()
+            if !entry.isExternal { await library.settle() }
             let entry = entry
             state = await Task.detached(priority: .userInitiated) { RecentsStore.fileState(for: entry) }.value
         }

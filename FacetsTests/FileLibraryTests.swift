@@ -284,7 +284,27 @@ import Testing
         received = nil
         #expect(!FileManager.default.fileExists(atPath: copy.path))
         #expect(await ReceivedFile(sent).copy() == nil)
-        #expect(ReceivedFile(URL(filePath: "/private/var/App/tmp/a.3mf")).isTemporary && !ReceivedFile(URL(filePath: "/private/var/App/Documents/a.3mf")).isTemporary)
+    }
+
+    @Test(arguments: [
+        ("Containers/Data/Application/1-A/tmp/a.3mf", true),
+        ("Containers/Data/Application/1-A/Library/Caches/x/a.3mf", true),
+        ("Containers/Shared/AppGroup/1-A/tmp/a.3mf", true),
+        ("Containers/Data/Application/1-A/Documents/tmp/a.3mf", false),
+        ("Library/Mobile Documents/com~apple~CloudDocs/tmp/a.3mf", false),
+    ])
+    func onlyAnAppsOwnTemporaryFolderCounts(_ path: String, _ expected: Bool) {
+        #expect(ReceivedFile(URL(filePath: "/private/var/mobile/" + path)).isTemporary == expected)
+    }
+
+    /// Leaving Recents cancels its rows' waits: each went round flat out on the main thread.
+    @Test func aCancelledWaitEndsAtOnce() async throws {
+        let (library, _, _, _) = try starting(cloudAfter: .seconds(1))
+        let start = ContinuousClock.now
+        let wait = Task { await library.settle() }
+        wait.cancel()
+        #expect(await wait.value == false)
+        #expect(ContinuousClock.now - start < .milliseconds(500))
     }
 
     /// A library starting on the device folder, whose iCloud answers after `delay`.
