@@ -7,8 +7,10 @@ import Observation
 struct ModelFileRef: Identifiable, Hashable, Codable {
     let url: URL
     let isExternal: Bool
+    /// Goes up when a file that couldn't be opened is sent again, so it's tried again.
+    var attempt = 0
 
-    var id: URL { url }
+    var id: Self { self }
     var name: String { url.deletingPathExtension().lastPathComponent }
     var displayName: String { Format.title(of: url) }
 }
@@ -40,16 +42,18 @@ final class Router {
     /// handed over from elsewhere.
     var zoomSource: Namespace.ID?
 
-    func open(_ url: URL, library: FileLibrary) {
+    /// The last file the viewer couldn't open.
+    @ObservationIgnored var failed: ModelFileRef?
+
+    /// Shows a file another app handed over.
+    func open(_ url: URL, library: FileLibrary) async {
         guard url.isFileURL else { return }
+        let place = await library.place(for: url)
+        var file = ModelFileRef(url: place.url, isExternal: place.isExternal)
+        // The same address again would change nothing, and leave the error up.
+        if let failed, failed.url == file.url { file.attempt = failed.attempt + 1 }
         zoomSource = nil
-        // "Copy to Facets" from a share sheet lands in Documents/Inbox, which iOS owns
-        // and empties. Move it into the library proper so it stays.
-        if library.isInInbox(url), let moved = try? library.adoptFromInbox(url) {
-            presented = ModelFileRef(url: moved, isExternal: false)
-            return
-        }
-        presented = ModelFileRef(url: url, libraryRoot: library.root)
+        presented = file
     }
 }
 

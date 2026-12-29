@@ -56,33 +56,76 @@ final class FileLibrary {
     /// The bump already scheduled for outside changes (noteExternalChange).
     @ObservationIgnored private var externalChange: Task<Void, Never>?
 
+    /// What connecting to iCloud touches, so a test can stand in for it.
+    struct Connection {
+        var device = LibraryLocation.deviceRoot
+        var cloud: () async -> URL? = { await LibraryLocation.resolveICloud() }
+        var moveDeviceFiles: (URL) async -> [String: String] = { await LibraryLocation.moveDeviceFiles(into: $0) }
+        var use: (URL, LibraryLocation.Kind) -> Void = { LibraryLocation.use($0, kind: $1) }
+    }
+
+    @ObservationIgnored private let connection: Connection
+    /// Connecting now; whoever asks meanwhile waits for the same one.
+    @ObservationIgnored private var connecting: Task<Void, Never>?
+    /// The library folder is this launch's final one. Until then it can be the wrong
+    /// one: iOS hides the iCloud folder from each launch until the app asks for it.
+    @ObservationIgnored private(set) var isSettled = false
+    /// Where this launch put files that had an address before: top-level names moved
+    /// from the device folder to iCloud, and files taken from the Inbox.
+    @ObservationIgnored private var movedToCloud: [String: String] = [:]
+    @ObservationIgnored private var adopted: [URL: URL] = [:]
+
     /// Tests pass a temporary folder.
-    init(root: URL = LibraryLocation.current, location: LibraryLocation.Kind = LibraryLocation.kind) {
+    init(root: URL = LibraryLocation.current, location: LibraryLocation.Kind = LibraryLocation.kind, connection: Connection = Connection()) {
         self.root = root
         self.location = location
+        self.connection = connection
     }
 
     /// Finds iCloud Drive and moves the library there, bringing any models saved on
     /// the device along. Falls back to the device folder when iCloud is off.
     func connectToICloud() async {
-        if let cloud = await LibraryLocation.resolveICloud() {
-            let moved = await LibraryLocation.moveDeviceFiles(into: cloud)
-            LibraryLocation.use(cloud, kind: .iCloud)
-            if root != cloud || moved > 0 {
+        let task = connecting ?? Task { await connect() }
+        connecting = task
+        await task.value
+    }
+
+    /// Waits for the library to be in its place, before a library file's address is
+    /// worked out or used. False if iCloud is taking too long (its first setup on a
+    /// device can).
+    @discardableResult
+    func settle(within limit: Duration = .seconds(5)) async -> Bool {
+        guard !isSettled else { return true }
+        Task { await connectToICloud() }
+        let end = ContinuousClock.now + limit
+        while !isSettled, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(20)) }
+        return isSettled
+    }
+
+    private func connect() async {
+        defer {
+            isSettled = true
+            connecting = nil
+        }
+        if let cloud = await connection.cloud() {
+            let moved = await connection.moveDeviceFiles(cloud)
+            movedToCloud.merge(moved) { $1 }
+            connection.use(cloud, .iCloud)
+            if root != cloud || !moved.isEmpty {
                 root = cloud
                 location = .iCloud
                 revision += 1
             }
         } else if location == .iCloud {
-            LibraryLocation.use(LibraryLocation.deviceRoot, kind: .device)
-            root = LibraryLocation.deviceRoot
+            connection.use(connection.device, .device)
+            root = connection.device
             location = .device
             revision += 1
         }
     }
 
     func isInInbox(_ url: URL) -> Bool {
-        url.standardizedFileURL.resolvingSymlinksInPath().path.hasPrefix(LibraryLocation.deviceRoot.appending(path: "Inbox").resolvingSymlinksInPath().path + "/")
+        url.standardizedFileURL.resolvingSymlinksInPath().path.hasPrefix(connection.device.appending(path: "Inbox").resolvingSymlinksInPath().path + "/")
     }
 
     /// Lists a folder's models and subfolders, without counting what's in the
@@ -549,7 +592,34 @@ final class FileLibrary {
         return (copied, firstError)
     }
 
-    func adoptFromInbox(_ url: URL) throws -> URL {
+    /// Where a file the system handed over is to be read from, and whether it's outside
+    /// the library. One sent as a copy lands in Documents/Inbox, which iOS owns and
+    /// empties, so it moves into the library. That, and any file in the device folder,
+    /// waits for the library to settle: connecting to iCloud moves the device folder's
+    /// files away, and a viewer given the old address said "File Not Found".
+    func place(for url: URL, within limit: Duration = .seconds(5)) async -> (url: URL, isExternal: Bool) {
+        guard let devicePath = LibraryLocation.relativePath(of: url, in: connection.device) else {
+            return (url, !LibraryLocation.contains(url, in: root))
+        }
+        let settled = await settle(within: limit)
+        if isInInbox(url) {
+            if fileManager.fileExists(atPath: url.path) {
+                // Still waiting on iCloud, or it can't move: the Inbox is safe to read from.
+                guard settled, let new = try? adoptFromInbox(url) else { return (url, true) }
+                adopted[url] = new
+                return (new, false)
+            }
+            // Handed over twice: the first time moved it.
+            return adopted[url].map { ($0, false) } ?? (url, true)
+        }
+        // Only one that has gone: a new file can have a moved one's name.
+        for (old, new) in movedToCloud where !fileManager.fileExists(atPath: url.path) {
+            if let path = LibraryLocation.path(devicePath, after: old, became: new) { return (root.appending(path: path), false) }
+        }
+        return (url, !LibraryLocation.contains(url, in: root))
+    }
+
+    private func adoptFromInbox(_ url: URL) throws -> URL {
         let destination = uniqueURL(for: url.lastPathComponent, in: root)
         try Self.coordinatedMove(url, to: destination)
         revision += 1

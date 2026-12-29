@@ -294,8 +294,13 @@ struct ViewerScreen: View {
         .fileImporter(isPresented: $findingFile, allowedContentTypes: UTType.models) { result in
             guard case .success(let url) = result else { return }
             recents.remove(fileAt: file.url)
+            #if os(macOS)
             dismiss()
             router.presented = ModelFileRef(url: url, libraryRoot: library.root)
+            #else
+            // Takes this viewer's place.
+            Task { await router.open(url, library: library) }
+            #endif
         }
         .sheet(isPresented: $choosingPrinter) {
             NavigationStack {
@@ -1044,6 +1049,7 @@ struct ViewerScreen: View {
             #endif
         } catch {
             placeholder = nil
+            router.failed = file
             phase = .failed(FriendlyError(opening: error))
         }
     }

@@ -206,6 +206,15 @@ enum RepoSources {
         #expect(undo.isEmpty, "an undo name is on screen (Edit > Undo): String(localized:): \(undo)")
     }
 
+    /// "File Not Found" stayed up for every file sent after it: a cover whose item
+    /// changes keeps its content's state unless the content's identity changes too.
+    @Test func eachFileGetsItsOwnViewer() {
+        let shared = RepoSources.files.filter { file in
+            file.text.contains("item: $router.presented") && !file.text.contains(/ViewerScreen\(file: file[^\n]*\n(\s*\/\/[^\n]*\n)*\s*\.id\(file\)/)
+        }.map(\.path)
+        #expect(shared.isEmpty, "give the presented ViewerScreen .id(file): \(shared)")
+    }
+
     /// AppKit still sends clicks to a view faded to nothing: the Finder's preview couldn't
     /// be turned. Each fade out is followed by hiding the same view.
     @Test func fadedViewsAreHidden() {

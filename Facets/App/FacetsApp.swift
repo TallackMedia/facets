@@ -324,7 +324,7 @@ private struct SceneRoot: View {
             // Files, Mail, Messages and the share sheet hand files over here. On the
             // Mac, MacOpener has them all; taking them here too opened models twice.
             .onOpenURL { url in
-                router.open(url, library: library)
+                Task { await router.open(url, library: library) }
             }
             #endif
             // An open window takes the file rather than the app making a new one
@@ -334,20 +334,25 @@ private struct SceneRoot: View {
             // usually gets it first; this handler stays because without it the Mac
             // stopped showing Facets results in Spotlight at all (c9b7802 removed it).
             .onContinueUserActivity(CSSearchableItemActionType) { activity in
-                guard let url = SpotlightIndexer.url(for: activity) else { return }
                 #if os(macOS)
+                guard let url = SpotlightIndexer.url(for: activity) else { return }
                 MacOpener.shared.open([url])
                 #else
-                router.presented = ModelFileRef(url: url, isExternal: false)
+                Task {
+                    await library.settle()
+                    guard let url = SpotlightIndexer.url(for: activity) else { return }
+                    router.presented = ModelFileRef(url: url, isExternal: false)
+                }
                 #endif
             }
             // A model a Shortcut asked to open: the window in front takes it.
             .onChange(of: pending.file) { claimPendingOpen() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { claimPendingOpen() }
-                if phase == .background { SpotlightIndexer.reindex() }
+                if phase == .background, library.isSettled { SpotlightIndexer.reindex() }
             }
-            .task { SpotlightIndexer.reindex() }
+            // Not before the library is in its place: an empty one would clear the index.
+            .task { if await library.settle() { SpotlightIndexer.reindex() } }
             #if DEBUG
             .task { openFromLaunchEnvironment() }
             #endif
@@ -408,7 +413,7 @@ private struct SceneRoot: View {
         if env["FACETS_OPEN"] == "sample", let url = SampleModels.benchy {
             router.presented = ModelFileRef(url: url, isExternal: true)
         } else if let path = env["FACETS_OPEN"], !path.isEmpty {
-            router.open(library.root.appending(path: path), library: library)
+            Task { await router.open(library.root.appending(path: path), library: library) }
         }
     }
     #endif

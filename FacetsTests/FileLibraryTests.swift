@@ -267,6 +267,60 @@ import Testing
         #expect(heard.value)
         #expect(FileLibrary.withChildCounts(FileLibrary.scan(root, sort: .name, root: root)).map(\.childCount) == [2])
     }
+
+    /// A library starting on the device folder, whose iCloud answers after `delay`.
+    private func starting(cloudAfter delay: Duration, copy: String = "boat.3mf") throws -> (library: FileLibrary, device: URL, cloud: URL, sent: URL) {
+        let device = root.appending(path: "Device", directoryHint: .isDirectory), cloud = root.appending(path: "Cloud", directoryHint: .isDirectory)
+        for folder in [device.appending(path: "Inbox"), cloud] { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        let connection = FileLibrary.Connection(
+            device: device,
+            cloud: { try? await Task.sleep(for: delay); return cloud },
+            moveDeviceFiles: { await LibraryLocation.moveDeviceFiles(from: device, into: $0) { try FileManager.default.moveItem(at: $0, to: $1) } },
+            use: { _, _ in }
+        )
+        return (FileLibrary(root: device, location: .device, connection: connection), device, cloud, try file(copy, in: device.appending(path: "Inbox")).url)
+    }
+
+    /// "File Not Found" on a file just sent from another app: it went to the device
+    /// folder, and connecting to iCloud moved it on before the viewer read it.
+    @Test func aSentCopyKeepsItsAddressWhileICloudConnects() async throws {
+        let (library, _, cloud, sent) = try starting(cloudAfter: .milliseconds(100))
+        async let connected: Void = library.connectToICloud()
+        let place = await library.place(for: sent)
+        await connected
+        await library.connectToICloud()
+        #expect(place.url.path == cloud.appending(path: "boat.3mf").path && !place.isExternal)
+        #expect(FileManager.default.fileExists(atPath: place.url.path))
+        // Handed over a second time: the same model, not a dead address or a copy.
+        #expect(await library.place(for: sent).url == place.url)
+        // The same name again is a new file.
+        try file("boat.3mf", in: sent.deletingLastPathComponent())
+        #expect(await library.place(for: sent).url.lastPathComponent == "boat 2.3mf")
+    }
+
+    /// iCloud's first setup can take long: the file opens from the Inbox meanwhile,
+    /// which connecting leaves alone.
+    @Test func aSentCopyOpensWhenICloudIsSlow() async throws {
+        let (library, _, _, sent) = try starting(cloudAfter: .milliseconds(400))
+        let place = await library.place(for: sent, within: .milliseconds(50))
+        #expect(place.url == sent && place.isExternal)
+        await library.connectToICloud()
+        #expect(FileManager.default.fileExists(atPath: sent.path))
+    }
+
+    /// A file opened from On My iPhone › Facets is followed into iCloud.
+    @Test func aDeviceFileIsFollowedIntoICloud() async throws {
+        let (library, device, cloud, _) = try starting(cloudAfter: .milliseconds(50))
+        let parts = device.appending(path: "Parts", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: parts, withIntermediateDirectories: true)
+        let place = await library.place(for: try file("a.stl", in: parts).url)
+        #expect(place.url.path == cloud.appending(path: "Parts/a.stl").path && !place.isExternal)
+        #expect(FileManager.default.fileExists(atPath: place.url.path))
+        // A new file with a moved one's name is itself.
+        try FileManager.default.createDirectory(at: parts, withIntermediateDirectories: true)
+        let new = try file("a.stl", in: parts).url
+        #expect(await library.place(for: new).url == new)
+    }
 }
 
 @MainActor private final class Heard {
