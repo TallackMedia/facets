@@ -5,17 +5,16 @@ import Testing
 @Suite struct MeasurementUnitsTests {
     let suite = "FacetsTests-\(UUID().uuidString)"
 
-    @Test func unsetFollowsTheLocale() throws {
+    @Test func unsetIsMillimetres() throws {
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        #expect(MeasurementUnits.saved(in: defaults, locale: Locale(identifier: "en_US")) == .inches)
-        #expect(MeasurementUnits.saved(in: defaults, locale: Locale(identifier: "de_DE")) == .millimetres)
+        #expect(MeasurementUnits.saved(in: defaults) == .millimetres)
     }
 
-    @Test func setWinsOverTheLocale() throws {
+    @Test func aChoiceOfInchesIsKept() throws {
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        defaults.set("millimetres", forKey: MeasurementUnits.defaultsKey)
-        #expect(MeasurementUnits.saved(in: defaults, locale: Locale(identifier: "en_US")) == .millimetres)
+        defaults.set("inches", forKey: MeasurementUnits.defaultsKey)
+        #expect(MeasurementUnits.saved(in: defaults) == .inches)
     }
 }

@@ -44,10 +44,9 @@ enum MeasurementUnits: String, CaseIterable, Identifiable {
     /// Where the choice is kept.
     static let defaultsKey = "viewer.units"
 
-    /// The units set in Facets, or the locale's when none is; the app and Shortcuts both read this.
-    static func saved(in defaults: UserDefaults = .standard, locale: Locale = .current) -> MeasurementUnits {
-        MeasurementUnits(rawValue: defaults.string(forKey: defaultsKey) ?? "")
-            ?? (locale.measurementSystem == .us ? .inches : .millimetres)
+    /// The units set in Facets, or millimetres everywhere, as slicers use; the app and Shortcuts both read this.
+    static func saved(in defaults: UserDefaults = .standard) -> MeasurementUnits {
+        MeasurementUnits(rawValue: defaults.string(forKey: defaultsKey) ?? "") ?? .millimetres
     }
 }
 
