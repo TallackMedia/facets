@@ -104,6 +104,8 @@ struct ViewerScreen: View {
     /// the other. Negative down the leading edge, as when it's closed and on its side. 0
     /// everywhere else, whose bars are at the top and bottom.
     @State private var rail: CGFloat = 0
+    /// The canvas is wider than it's tall, so a tall model fills its height.
+    @State private var isWide = false
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
@@ -214,6 +216,10 @@ struct ViewerScreen: View {
             // An inspector beside the canvas is safe area too, but far wider than a bar.
             return abs(bars) < Size.railMax ? bars / max(proxy.size.width + insets.leading + insets.trailing, 1) : 0
         } action: { rail = $0 }
+        .onGeometryChange(for: Bool.self) { proxy in
+            let insets = proxy.safeAreaInsets
+            return proxy.size.width > proxy.size.height + insets.top + insets.bottom
+        } action: { isWide = $0 }
         .overlay(alignment: dockedPanel ? .bottomTrailing : .bottom) {
             if dockedPanel { bottomOverlay } else { bottomOverlay.clearOfFold() }
         }
@@ -919,11 +925,11 @@ struct ViewerScreen: View {
     /// The canvas stops at an open inspector, which has the rail on its own far side.
     private var obscuredByRail: CGFloat { showingInfo && infoAsInspector ? 0 : rail }
 
-    /// In a short, wide canvas (beside the rail, or an iPhone on its side) the model would
-    /// reach up under the size chip. This share of the height, with the room `fill` leaves,
+    /// In a wide canvas (a Mac window, an iPad on its side, beside the rail, and most of all
+    /// an iPhone on its side) the model would reach up under the size chip. This share of the height, with the room `fill` leaves,
     /// clears it; less above a sheet, which leaves less to share.
     private var obscuredByChip: CGFloat {
-        (verticalSizeClass == .compact ? 0.22 : obscuredByRail != 0 ? 0.1 : 0) * (1 - obscuredBySheet)
+        (verticalSizeClass == .compact ? 0.22 : obscuredByRail != 0 || isWide ? 0.1 : 0) * (1 - obscuredBySheet)
     }
 
     /// How much of the canvas the inspector covers from the right, when it lies over

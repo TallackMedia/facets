@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 @main
 struct FacetsApp: App {
     // Files and settings are the same in every window.
-    @State private var library = FileLibrary()
+    @State private var library = FileLibrary.shared
     @State private var recents = RecentsStore()
     @State private var locations = LocationsStore()
     @State private var settings = ViewerSettings()
@@ -109,9 +109,8 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
     /// window group makes a window for it any more.
     func application(_ application: NSApplication, continue userActivity: NSUserActivity,
                      restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
-        guard userActivity.activityType == CSSearchableItemActionType,
-              let url = SpotlightIndexer.url(for: userActivity) else { return false }
-        MainActor.assumeIsolated { MacOpener.shared.open([url]) }
+        guard userActivity.activityType == CSSearchableItemActionType else { return false }
+        Task { if let url = await SpotlightIndexer.url(for: userActivity) { MacOpener.shared.open([url]) } }
         return true
     }
 }
@@ -337,16 +336,14 @@ private struct SceneRoot: View {
             // usually gets it first; this handler stays because without it the Mac
             // stopped showing Facets results in Spotlight at all (c9b7802 removed it).
             .onContinueUserActivity(CSSearchableItemActionType) { activity in
-                #if os(macOS)
-                guard let url = SpotlightIndexer.url(for: activity) else { return }
-                MacOpener.shared.open([url])
-                #else
                 Task {
-                    await library.settle()
-                    guard let url = SpotlightIndexer.url(for: activity) else { return }
+                    guard let url = await SpotlightIndexer.url(for: activity) else { return }
+                    #if os(macOS)
+                    MacOpener.shared.open([url])
+                    #else
                     router.presented = ModelFileRef(url: url, isExternal: false)
+                    #endif
                 }
-                #endif
             }
             // A model a Shortcut asked to open: the window in front takes it.
             .onChange(of: pending.file) { claimPendingOpen() }

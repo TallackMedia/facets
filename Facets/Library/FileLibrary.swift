@@ -42,6 +42,10 @@ enum LibrarySort: String, CaseIterable, Identifiable {
 @MainActor
 @Observable
 final class FileLibrary {
+    /// The app's one library: its windows', and what Shortcuts and Spotlight wait for,
+    /// which can start Facets with no window to connect it.
+    static let shared = FileLibrary()
+
     private(set) var root: URL
     private(set) var location: LibraryLocation.Kind
     /// Bumped after every change made through the app, so open folders reload.

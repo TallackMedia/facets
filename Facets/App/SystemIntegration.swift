@@ -124,9 +124,11 @@ enum SpotlightIndexer {
         }
     }
 
-    /// The library file a Spotlight result stands for.
-    static func url(for activity: NSUserActivity) -> URL? {
+    /// The library file a Spotlight result stands for, once the library is in its place.
+    @MainActor
+    static func url(for activity: NSUserActivity) async -> URL? {
         guard let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return nil }
+        await FileLibrary.shared.settle()
         let url = LibraryIndex.url(for: id)
         return ICloudFile.existsHereOrInCloud(url) ? url : nil
     }
@@ -161,15 +163,19 @@ struct ModelEntity: AppEntity {
     }
 }
 
+/// Each lookup waits for the library first: a Shortcut can start Facets with no window,
+/// and until the app asks iCloud for the library, it's the empty device folder.
 struct ModelEntityQuery: EntityStringQuery {
     func entities(for identifiers: [String]) async throws -> [ModelEntity] {
-        identifiers.compactMap { id in
+        await FileLibrary.shared.settle()
+        return identifiers.compactMap { id in
             let url = LibraryIndex.url(for: id)
             return ICloudFile.existsHereOrInCloud(url) ? ModelEntity(url: url) : nil
         }
     }
 
     func entities(matching string: String) async throws -> [ModelEntity] {
+        await FileLibrary.shared.settle()
         let terms = string.split(separator: " ").map(String.init)
         return LibraryIndex.models()
             .map(ModelEntity.init(url:))
@@ -179,6 +185,7 @@ struct ModelEntityQuery: EntityStringQuery {
 
     /// The most recently changed models first.
     func suggestedEntities() async throws -> [ModelEntity] {
+        await FileLibrary.shared.settle()
         let dated = LibraryIndex.models().map { url in
             (url, (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast)
         }
@@ -195,6 +202,7 @@ struct OpenModelIntent: OpenIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        await FileLibrary.shared.settle()
         #if os(macOS)
         // Its own window, like a Finder open: a library window may not be open to take it.
         MacOpener.shared.open([target.url])
@@ -217,6 +225,7 @@ struct GetModelDimensionsIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+        await FileLibrary.shared.settle()
         let url = model.url
         // Read before the load, as the viewer does: the unit choice is kept under it.
         let fileSize = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init)
