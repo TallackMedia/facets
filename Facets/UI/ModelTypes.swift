@@ -129,6 +129,9 @@ private struct CardDrag: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            // Pressed again just after a drop, the card lifts without its menu: only its
+            // picture then, or the whole card shows in a square-cornered box.
+            .contentShape(.dragPreview, CardPicture())
             .draggable(LibraryDragItem(url: item.url)) {
                 Group {
                     if item.isFolder {
@@ -139,9 +142,18 @@ private struct CardDrag: ViewModifier {
                 }
                 .frame(width: width, height: width)
                 .contentShape(.dragPreview, .rect(cornerRadius: Radius.tile))
-                // Previews render outside this view's environment.
+                // Previews render outside this view's environment and its window, where
+                // `.accentColor` is the system's blue: so the asset by name.
+                .tint(Color("AccentColor"))
                 .environment(settings)
             }
+    }
+}
+
+/// The picture's part of a card: the rounded square across its top, above the name.
+private struct CardPicture: Shape {
+    nonisolated func path(in rect: CGRect) -> Path {
+        Path(roundedRect: CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.width), cornerRadius: Radius.tile)
     }
 }
 
