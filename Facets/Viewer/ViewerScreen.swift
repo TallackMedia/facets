@@ -926,8 +926,9 @@ struct ViewerScreen: View {
     private var obscuredByRail: CGFloat { showingInfo && infoAsInspector ? 0 : rail }
 
     /// In a wide canvas (a Mac window, an iPad on its side, beside the rail, and most of all
-    /// an iPhone on its side) the model would reach up under the size chip. This share of the height, with the room `fill` leaves,
-    /// clears it; less above a sheet, which leaves less to share.
+    /// an iPhone on its side) the model would reach up under the size chip. This share of
+    /// the height, with the room `fill` leaves, clears it; less above a sheet, which leaves
+    /// less to share.
     private var obscuredByChip: CGFloat {
         (verticalSizeClass == .compact ? 0.22 : obscuredByRail != 0 || isWide ? 0.1 : 0) * (1 - obscuredBySheet)
     }

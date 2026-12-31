@@ -156,7 +156,6 @@ enum RepoSources {
         #expect(found.isEmpty, "use .dropHighlight(_:cornerRadius:inset:) (ModelTypes.swift): \(found)")
     }
 
-    /// A library drag is set up once, so the Mac's selection drag and iOS's file drag can't drift.
     /// A Shortcut or Siri can start Facets with no window: a lookup made before the
     /// library is in its place misses every model kept in iCloud.
     @Test func shortcutsWaitForTheLibrary() throws {
@@ -166,6 +165,7 @@ enum RepoSources {
         for entry in entries { #expect(entry.first.contains("await FileLibrary.shared.settle()"), "\(entry.0)") }
     }
 
+    /// A library drag is set up once, so the Mac's selection drag and iOS's file drag can't drift.
     @Test func dragSourcesComeFromLibraryDraggable() {
         let found = Self.violations(except: ["ModelTypes.swift"]) { Self.matches(#"\.(draggable|onDrag|dragContainer)\("#, $0.text) }
         #expect(found.isEmpty, "use .libraryDraggable(_:) and .libraryDragContainer(selection:) (ModelTypes.swift): \(found)")
