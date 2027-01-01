@@ -32,8 +32,20 @@ around a piece, and every screen is looked at before a build goes out.
 2. Both builds: the `Facets` scheme for iOS and `FacetsMac`.
 3. Translations: `scripts/check-strings.sh` after both builds (new text and German wording).
 4. The sweep: `scripts/sweep.sh` (quit Facets on the Mac first, or run `scripts/sweep.sh iphone ipad`).
-5. Look at each picture in `.build/sweep/<platform>/<appearance>/` by itself, at full size. A contact sheet shrinks a screen too far to show small faults: use it only to compare neighbours. Judge each screen on its own merits, not by whether it looks as it did last time. Fix what they show in one batch; confirm with at most one more sweep.
-6. Use the app. The sweep opens screens by DEBUG settings and never touches anything, so it can't see a wrong route, a gesture or anything that moves. On iPhone, iPad and Mac, reach each changed screen as a person does, and record and step through whatever moves. At least: long-press and drag a card, every menu and delete question, selecting, grid and list, a subfolder, an empty folder, Search with results, Recents with items, each long page scrolled to its end, a file that won't open, Quick Look from Files, the device turned, and the largest text. Note what was not tried.
+5. Look at each picture in `.build/sweep/<platform>/<appearance>/` by itself, at full size, next to a similar screen. Say first what it should look like, and have the table below in hand. A picture that differs from the app is a broken check: open the real screen before the build goes out. The sweep opens screens by DEBUG settings and touches nothing, so it is a first look, never proof. Fix what it shows in one batch; confirm with at most one more sweep.
+6. Use the app: what changed in this build, plus the core below, in 30 minutes at most. Reach each screen as a person does, and record and step through whatever moves. Something joins the core only when something leaves it. On the Mac, never take focus; where the real route can't be driven that way, say it wasn't checked.
+   1. Long-press a card, then drag it: from the menu and without it, onto a folder and back on its own page.
+   2. Every item of a card's menu, and the delete question.
+   3. Grid and list; on the Mac, select several in each.
+   4. A subfolder and an empty folder.
+   5. Search with results, and Recents with items.
+   6. Settings and About, scrolled to the end.
+   7. Open a model; turn, zoom and fit it.
+   8. Measure, Lay Flat and Section, with a hit and a miss.
+   9. A file that won't open.
+   10. Quick Look from Files, light and dark.
+   11. The device turned, with a model open.
+   12. The largest text, in the library and the viewer.
 7. `scripts/housekeeping.sh` once the round is done.
 
 ## Kinds of bug and their checks
