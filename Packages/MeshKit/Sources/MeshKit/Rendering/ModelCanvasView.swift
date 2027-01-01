@@ -100,7 +100,8 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
     /// The viewer's: room round the model for its controls.
     public static let defaultFill: Float = 0.72
     /// Whether framing centres the model's outline on screen, as thumbnails do (Quick
-    /// Look, taking over from the system's picture). The viewer keeps the camera's target.
+    /// Look, taking over from the system's picture), at their size and perspective. The
+    /// viewer keeps the camera's target.
     public var recenters = false
 
     public var bottomObscured: CGFloat = 0 {
@@ -122,6 +123,17 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
     public static func framing(in size: CGSize, trailing: CGFloat, bottom: CGFloat, top: CGFloat) -> (scale: CGFloat, offset: CGSize) {
         let (scale, offset) = SceneRenderer.framing(obscured: SIMD3(Float(trailing), Float(bottom), Float(top)))
         return (CGFloat(scale), CGSize(width: CGFloat(offset.x) * size.width / 2, height: -CGFloat(offset.y) * size.height / 2))
+    }
+
+    /// The `topObscured` that puts a framed model's top, however tall, just below `edge`:
+    /// fractions of the height, `edge` from the top, with `bottom` covered too. 0 when the
+    /// room `defaultFill` leaves is enough.
+    public static func topObscured(below edge: CGFloat, bottom: CGFloat) -> CGFloat {
+        let fill = CGFloat(defaultFill)
+        // `SceneRenderer.framing` solved for the top of a model that spans `fill`. Never
+        // more than half of what's left, or the model would be a speck.
+        let top = (edge - (1 - fill) / 2 + bottom * (0.85 - fill) / 2) / ((1 + fill) / 2)
+        return min(max(top, 0), (1 - bottom) / 2)
     }
     /// Where the picture is now on its way to `obscuredTarget`.
     private var shift = SIMD3<Float>.zero
@@ -410,6 +422,8 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
         guard before.distance > 0, after.distance > 0 else { return }
         var next = base
         next.distance = base.distance * after.distance / before.distance
+        next.target += after.target - before.target
+        next.fieldOfView = after.fieldOfView
         #if canImport(AppKit) && !canImport(UIKit)
         let animated = !inLiveResize
         #else
@@ -417,7 +431,10 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
         #endif
         // The first frame at the new shape would draw the old zoom at the new height
         // (turned to landscape, a much smaller model); glide from the same size on screen.
-        if animated { camera.distance *= Float(bounds.height / old.height) }
+        if animated {
+            camera.distance *= Float(bounds.height / old.height) * tan(camera.fieldOfView / 2) / tan(next.fieldOfView / 2)
+            camera.fieldOfView = next.fieldOfView
+        }
         move(to: next, animated: animated)
     }
 

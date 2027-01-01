@@ -157,11 +157,15 @@ struct FolderView: View {
     }
 
     private var keyedContent: some View {
-        #if os(macOS)
-        selectionKeys(content)
-        #else
-        content
-        #endif
+        // Here, not on each of its states: an empty folder's page was white.
+        Group {
+            #if os(macOS)
+            selectionKeys(content)
+            #else
+            content
+            #endif
+        }
+        .background(Color.groupedBackground)
     }
 
     @ViewBuilder
@@ -242,7 +246,6 @@ struct FolderView: View {
                 }
                 #endif
             }
-            .background(Color.groupedBackground)
             #if os(macOS)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
             // Keys go to the grid: arrows, Return, Space, Command-Delete, Escape.

@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import Testing
+import simd
 @testable import MeshKit
 
 /// The cross-section view.
@@ -60,5 +61,35 @@ struct SectionTests {
         let mirrored = SceneRenderer.framing(obscured: SIMD3(-0.16, 0, 0.1))
         #expect(mirrored.scale == duo.scale && mirrored.offset.x == -duo.offset.x)
         #expect(abs(duo.offset.y + duo.scale) <= 1 - 0.1 * 2 + 1e-5)
+    }
+
+    /// The size chip lay over the top of a tall model on an upright iPhone, and with the
+    /// plate button on one on its side (31 Dec): the model's top now meets the chips' edge.
+    @Test(arguments: [(0.19, 0.0), (0.25, 0.0), (0.36, 0.08), (0.19, 0.3), (0.19, 0.5)] as [(CGFloat, CGFloat)])
+    @MainActor func tallModelStaysBelowTheChips(edge: CGFloat, bottom: CGFloat) {
+        let top = ModelCanvasView.topObscured(below: edge, bottom: bottom)
+        let (scale, offset) = SceneRenderer.framing(obscured: SIMD3(0, Float(bottom), Float(top)))
+        let modelTop = (1 - offset.y - scale * ModelCanvasView.defaultFill) / 2
+        #expect(abs(modelTop - Float(edge)) < 1e-4)
+        #expect(ModelCanvasView.topObscured(below: 0.1, bottom: 0) == 0)
+    }
+
+    /// Quick Look: the model moved sideways as it took over from the thumbnail (31 Dec).
+    /// At any shape of view it's drawn as in a square across the shorter side.
+    @Test(arguments: [0.46, 0.59, 0.744, 1.4] as [Float], [SIMD3(40, 15, 30), SIMD3(20, 20, 90)] as [SIMD3<Float>])
+    func previewMatchesTheThumbnail(aspect: Float, size: SIMD3<Float>) throws {
+        let model = try ModelLoader.load(binarySTL(cubeTriangles.map { $0.map { $0 * size } }), name: "Box")
+        func points(_ aspect: Float) -> [SIMD2<Float>] {
+            var camera = OrbitCamera()
+            camera.apply(.isometric)
+            camera.fitTightly(model.parts, aspect: aspect)
+            let transform = camera.projectionMatrix(aspect: aspect, sceneRadius: 50) * camera.viewMatrix
+            let side = SIMD2(max(aspect, 1), max(1 / aspect, 1)) * 200
+            return cubeTriangles.joined().map { corner in
+                let p = transform * SIMD4(corner * size, 1)
+                return SIMD2(p.x, p.y) / p.w * side
+            }
+        }
+        for (live, picture) in zip(points(aspect), points(1)) { #expect(simd_distance(live, picture) < 0.5) }
     }
 }

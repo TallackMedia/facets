@@ -10,7 +10,8 @@ public struct OrbitCamera: Sendable, Equatable {
     public var pitch: Float = .pi / 7
     public var distance: Float = 100
     /// Vertical field of view, radians.
-    public var fieldOfView: Float = 30 * .pi / 180
+    public var fieldOfView: Float = lens
+    private static let lens: Float = 30 * .pi / 180
 
     public init() {}
 
@@ -105,6 +106,9 @@ public struct OrbitCamera: Sendable, Equatable {
 
     /// Frames the box itself rather than its bounding sphere, so a thumbnail fills its
     /// square. Perspective makes this nonlinear; a few passes converge.
+    /// With `recenter` on it's framed as in a square thumbnail the size of the view's
+    /// shorter side, through the same lens: a tall view's own would back the camera off,
+    /// flattening the perspective and moving the model's middle sideways.
     /// With `recenter` off the target stays on the model's centre, so orbiting doesn't
     /// wobble; only the distance changes.
     /// `including` adds points that must stay in view too, such as a bed's corners.
@@ -112,6 +116,12 @@ public struct OrbitCamera: Sendable, Equatable {
         var bounds = parts.reduce(Bounds.empty) { $0.union($1.bounds) }
         guard !bounds.isEmpty else { return }
         for point in extra { bounds.add(point) }
+        // From the view's own units to the square's.
+        var square = SIMD2<Float>(repeating: 1)
+        if recenter {
+            fieldOfView = 2 * atan(tan(Self.lens / 2) / min(aspect, 1))
+            square = SIMD2(max(aspect, 1), max(1 / aspect, 1))
+        }
         fit(bounds, aspect: aspect, margin: 1)
         // A sample of the real vertices: a round part's box corners stick far out of
         // its silhouette.
@@ -142,7 +152,7 @@ public struct OrbitCamera: Sendable, Equatable {
             let extent: Float
             if recenter {
                 let center = (minP + maxP) / 2
-                extent = max((maxP.x - minP.x) / 2, (maxP.y - minP.y) / 2)
+                extent = ((maxP - minP) / 2 * square).max()
                 let (right, up) = basis
                 let halfHeight = tan(fieldOfView / 2) * distance
                 target += right * center.x * halfHeight * aspect + up * center.y * halfHeight

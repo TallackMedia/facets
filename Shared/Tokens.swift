@@ -64,6 +64,8 @@ enum Size {
     static let gridCardMax: CGFloat = 220
     /// Wider than iPhone Duo's rail of bars, narrower than any inspector.
     static let railMax: CGFloat = 120
+    /// The viewer's two-line readout with the gap above it, until it's measured.
+    static let readoutRoom: CGFloat = 52
     /// Floating cards (tool panels, tips, the unit card) on a wide screen.
     static let cardMaxWidth: CGFloat = 440
     /// An empty state's message.

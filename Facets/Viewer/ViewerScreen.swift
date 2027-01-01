@@ -104,8 +104,11 @@ struct ViewerScreen: View {
     /// the other. Negative down the leading edge, as when it's closed and on its side. 0
     /// everywhere else, whose bars are at the top and bottom.
     @State private var rail: CGFloat = 0
-    /// The canvas is wider than it's tall, so a tall model fills its height.
-    @State private var isWide = false
+    /// The canvas's whole height, and the part of it under the bars at the top.
+    @State private var canvasHeight = (top: CGFloat(0), whole: CGFloat(1))
+    /// The chips' height, for keeping the model below them. The usual readout's until
+    /// they're drawn, so the loading picture is already where the model will be.
+    @State private var chipsHeight = Size.readoutRoom
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
@@ -216,10 +219,10 @@ struct ViewerScreen: View {
             // An inspector beside the canvas is safe area too, but far wider than a bar.
             return abs(bars) < Size.railMax ? bars / max(proxy.size.width + insets.leading + insets.trailing, 1) : 0
         } action: { rail = $0 }
-        .onGeometryChange(for: Bool.self) { proxy in
+        .onGeometryChange(for: [CGFloat].self) { proxy in
             let insets = proxy.safeAreaInsets
-            return proxy.size.width > proxy.size.height + insets.top + insets.bottom
-        } action: { isWide = $0 }
+            return [insets.top, proxy.size.height + insets.top + insets.bottom]
+        } action: { canvasHeight = ($0[0], max($0[1], 1)) }
         .overlay(alignment: dockedPanel ? .bottomTrailing : .bottom) {
             if dockedPanel { bottomOverlay } else { bottomOverlay.clearOfFold() }
         }
@@ -563,6 +566,7 @@ struct ViewerScreen: View {
             // size; beyond that they'd cover what they describe.
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .padding(.top, Spacing.sm)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { chipsHeight = $0 }
         }
     }
 
@@ -925,12 +929,10 @@ struct ViewerScreen: View {
     /// The canvas stops at an open inspector, which has the rail on its own far side.
     private var obscuredByRail: CGFloat { showingInfo && infoAsInspector ? 0 : rail }
 
-    /// In a wide canvas (a Mac window, an iPad on its side, beside the rail, and most of all
-    /// an iPhone on its side) the model would reach up under the size chip. This share of
-    /// the height, with the room `fill` leaves, clears it; less above a sheet, which leaves
-    /// less to share.
+    /// The share of the height that keeps a tall model below the size chip, and the plate
+    /// button when there is one.
     private var obscuredByChip: CGFloat {
-        (verticalSizeClass == .compact ? 0.22 : obscuredByRail != 0 || isWide ? 0.1 : 0) * (1 - obscuredBySheet)
+        ModelCanvasView.topObscured(below: (canvasHeight.top + chipsHeight + Spacing.sm) / canvasHeight.whole, bottom: obscured)
     }
 
     /// How much of the canvas the inspector covers from the right, when it lies over
