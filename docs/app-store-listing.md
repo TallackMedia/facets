@@ -142,25 +142,33 @@ Facetsはモデルを表示するアプリで、スライスや印刷は行い�
 
 ## What's New in 1.2.2
 
-Up to 4,000 characters each. The iOS text also serves iPad.
+Up to 4,000 characters each. The iOS text also serves iPad. Rewritten 1 Jan 2027 for build 33.
 
 ### en-CA
 
 **iOS:**
 
+• Fixed several causes of "File Not Found" when opening a model sent from another app.
+• Sizes now show in millimetres unless you choose inches in Settings.
+• Models are framed better on iPhone Duo and with iPhone on its side, and tall models stay clear of the size label.
 • Opening a model shows its library picture straight away, instead of a blank screen while it loads.
-• Quick Look shows the file's thumbnail at once, then the 3D model over it.
+• Quick Look shows the file's thumbnail at once, then the 3D model in its place.
+• Measure and Lay Flat tell you when a tap misses the model.
+• In 3MF projects with several plates, each plate shows only its own copies of an object. Files that are already sliced now say so.
+• Cross-sections no longer show streaks where parts touch.
 • When you drag a model inside a folder, "Move to…" now floats at the bottom, clear of your models.
-• On iOS 27 and iPadOS 27, dragging models onto folders no longer shows a copy badge, since they move.
-• Pop-up panels now have a solid background, and on iPhone the model stays in view above the Printer Bed list.
 • Smaller fixes and polish.
 
 **Mac:**
 
+• Measuring is more dependable: each click picks its point at once, and Facets tells you when a click misses the model.
+• Sizes now show in millimetres unless you choose inches in Settings.
 • Opening a model shows its library picture straight away, instead of a blank screen while it loads.
-• Quick Look shows the file's thumbnail at once, then the 3D model over it.
+• Quick Look shows the file's thumbnail at once, then the 3D model in its place.
+• Tall models stay clear of the size label.
+• In 3MF projects with several plates, each plate shows only its own copies of an object. Files that are already sliced now say so.
+• Cross-sections no longer show streaks where parts touch.
 • When you drag a model inside a folder, "Move to…" now floats at the bottom, clear of your models.
-• On macOS 26, dragging models onto folders no longer shows a copy badge, since they move.
 • Settings is now laid out in tabs across the top.
 • Smaller fixes and polish.
 
@@ -168,19 +176,27 @@ Up to 4,000 characters each. The iOS text also serves iPad.
 
 **iOS:**
 
+• Mehrere Ursachen für „Datei nicht gefunden“ beim Öffnen von Modellen aus anderen Apps behoben.
+• Maße erscheinen jetzt in Millimetern, außer du wählst in den Einstellungen Zoll.
+• Modelle sind auf dem iPhone Duo und auf dem iPhone im Querformat besser platziert, und hohe Modelle werden nicht mehr von der Größenanzeige verdeckt.
 • Beim Öffnen eines Modells erscheint sofort sein Bild aus der Bibliothek, statt einer leeren Fläche während des Ladens.
-• Quick Look zeigt sofort das Miniaturbild der Datei und dann das 3D-Modell darüber.
+• Quick Look zeigt sofort das Miniaturbild der Datei und dann an derselben Stelle das 3D-Modell.
+• „Messen“ und „Flach legen“ sagen dir, wenn du neben das Modell tippst.
+• In 3MF-Projekten mit mehreren Platten zeigt jede Platte nur ihre eigenen Kopien eines Objekts. Bei bereits geslicten Dateien weist Facets jetzt darauf hin.
+• Querschnitte zeigen keine Streifen mehr, wo sich Teile berühren.
 • Beim Ziehen eines Modells innerhalb eines Ordners schwebt „Nach … verschieben“ jetzt unten, ohne deine Modelle zu verdecken.
-• Beim Ziehen von Modellen auf Ordner erscheint kein Kopiersymbol mehr, denn sie werden verschoben (ab iOS 27 und iPadOS 27).
-• Einblendungen haben jetzt einen deckenden Hintergrund, und auf dem iPhone bleibt das Modell über der Druckbett-Liste sichtbar.
 • Kleinere Korrekturen und Feinschliff.
 
 **Mac:**
 
+• Messen ist zuverlässiger: Jeder Klick setzt seinen Punkt sofort, und Facets sagt dir, wenn du neben das Modell klickst.
+• Maße erscheinen jetzt in Millimetern, außer du wählst in den Einstellungen Zoll.
 • Beim Öffnen eines Modells erscheint sofort sein Bild aus der Bibliothek, statt einer leeren Fläche während des Ladens.
-• Quick Look zeigt sofort das Miniaturbild der Datei und dann das 3D-Modell darüber.
+• Quick Look zeigt sofort das Miniaturbild der Datei und dann an derselben Stelle das 3D-Modell.
+• Hohe Modelle werden nicht mehr von der Größenanzeige verdeckt.
+• In 3MF-Projekten mit mehreren Platten zeigt jede Platte nur ihre eigenen Kopien eines Objekts. Bei bereits geslicten Dateien weist Facets jetzt darauf hin.
+• Querschnitte zeigen keine Streifen mehr, wo sich Teile berühren.
 • Beim Ziehen eines Modells innerhalb eines Ordners schwebt „Nach … verschieben“ jetzt unten, ohne deine Modelle zu verdecken.
-• Beim Ziehen von Modellen auf Ordner erscheint kein Kopiersymbol mehr, denn sie werden verschoben (ab macOS 26).
 • Die Einstellungen sind jetzt in Tabs am oberen Rand aufgeteilt.
 • Kleinere Korrekturen und Feinschliff.
 
@@ -188,19 +204,27 @@ Up to 4,000 characters each. The iOS text also serves iPad.
 
 **iOS:**
 
+• Correction de plusieurs causes de l'erreur « Fichier introuvable » à l'ouverture d'un modèle envoyé par une autre app.
+• Les dimensions s'affichent désormais en millimètres, sauf si vous choisissez les pouces dans les réglages.
+• Les modèles sont mieux cadrés sur iPhone Duo et sur iPhone à l'horizontale, et l'étiquette des dimensions ne masque plus les modèles hauts.
 • À l'ouverture d'un modèle, son image de la bibliothèque s'affiche aussitôt, au lieu d'un écran vide pendant le chargement.
-• Coup d'œil affiche tout de suite la vignette du fichier, puis le modèle 3D par-dessus.
+• Coup d'œil affiche tout de suite la vignette du fichier, puis le modèle 3D au même endroit.
+• « Mesurer » et « Poser à plat » vous signalent quand vous touchez à côté du modèle.
+• Dans les projets 3MF à plusieurs plateaux, chaque plateau n'affiche que ses propres copies d'un objet. Facets signale désormais les fichiers déjà tranchés.
+• Les coupes ne présentent plus de stries là où des pièces se touchent.
 • Quand vous faites glisser un modèle dans un dossier, « Déplacer vers… » flotte désormais en bas, sans masquer vos modèles.
-• Faire glisser des modèles sur des dossiers n'affiche plus de badge de copie, puisqu'ils sont déplacés, sur iOS 27 et iPadOS 27.
-• Les panneaux ont désormais un fond opaque, et sur iPhone le modèle reste visible au-dessus de la liste des plateaux d'imprimante.
 • Petites corrections et finitions.
 
 **Mac:**
 
+• La mesure est plus fiable : chaque clic place son point aussitôt, et Facets vous signale quand vous cliquez à côté du modèle.
+• Les dimensions s'affichent désormais en millimètres, sauf si vous choisissez les pouces dans les réglages.
 • À l'ouverture d'un modèle, son image de la bibliothèque s'affiche aussitôt, au lieu d'un écran vide pendant le chargement.
-• Coup d'œil affiche tout de suite la vignette du fichier, puis le modèle 3D par-dessus.
+• Coup d'œil affiche tout de suite la vignette du fichier, puis le modèle 3D au même endroit.
+• L'étiquette des dimensions ne masque plus les modèles hauts.
+• Dans les projets 3MF à plusieurs plateaux, chaque plateau n'affiche que ses propres copies d'un objet. Facets signale désormais les fichiers déjà tranchés.
+• Les coupes ne présentent plus de stries là où des pièces se touchent.
 • Quand vous faites glisser un modèle dans un dossier, « Déplacer vers… » flotte désormais en bas, sans masquer vos modèles.
-• Faire glisser des modèles sur des dossiers n'affiche plus de badge de copie, puisqu'ils sont déplacés, sur macOS 26.
 • Les réglages sont désormais organisés en onglets en haut de la fenêtre.
 • Petites corrections et finitions.
 
@@ -208,19 +232,27 @@ Up to 4,000 characters each. The iOS text also serves iPad.
 
 **iOS:**
 
+• Corregidas varias causas del error “Archivo no encontrado” al abrir un modelo enviado desde otra app.
+• Las medidas ahora se muestran en milímetros, salvo que elijas pulgadas en los ajustes.
+• Los modelos se encuadran mejor en el iPhone Duo y con el iPhone en horizontal, y la etiqueta de medidas ya no tapa los modelos altos.
 • Al abrir un modelo aparece al instante su imagen de la biblioteca, en lugar de una pantalla vacía mientras se carga.
-• Vista Rápida muestra enseguida la miniatura del archivo y después el modelo 3D encima.
+• Vista Rápida muestra enseguida la miniatura del archivo y después el modelo 3D en el mismo sitio.
+• “Medir” y “Colocar en cara” te avisan cuando tocas fuera del modelo.
+• En los proyectos 3MF con varias placas, cada placa muestra solo sus propias copias de un objeto. Facets ahora te avisa si un archivo ya está laminado.
+• Las secciones transversales ya no muestran rayas donde se tocan las piezas.
 • Al arrastrar un modelo dentro de una carpeta, “Mover a…” ahora flota abajo, sin tapar tus modelos.
-• Arrastrar modelos a carpetas ya no muestra el símbolo de copia (+), porque se mueven, en iOS 27 y iPadOS 27.
-• Los paneles ahora tienen un fondo opaco y, en el iPhone, el modelo sigue a la vista sobre la lista de camas de impresión.
 • Pequeñas correcciones y mejoras.
 
 **Mac:**
 
+• Medir es más fiable: cada clic marca su punto al instante, y Facets te avisa cuando haces clic fuera del modelo.
+• Las medidas ahora se muestran en milímetros, salvo que elijas pulgadas en los ajustes.
 • Al abrir un modelo aparece al instante su imagen de la biblioteca, en lugar de una pantalla vacía mientras se carga.
-• Vista Rápida muestra enseguida la miniatura del archivo y después el modelo 3D encima.
+• Vista Rápida muestra enseguida la miniatura del archivo y después el modelo 3D en el mismo sitio.
+• La etiqueta de medidas ya no tapa los modelos altos.
+• En los proyectos 3MF con varias placas, cada placa muestra solo sus propias copias de un objeto. Facets ahora te avisa si un archivo ya está laminado.
+• Las secciones transversales ya no muestran rayas donde se tocan las piezas.
 • Al arrastrar un modelo dentro de una carpeta, “Mover a…” ahora flota abajo, sin tapar tus modelos.
-• Arrastrar modelos a carpetas ya no muestra el símbolo de copia (+), porque se mueven, en macOS 26.
 • Los ajustes ahora se organizan en pestañas en la parte superior.
 • Pequeñas correcciones y mejoras.
 
@@ -228,18 +260,26 @@ Up to 4,000 characters each. The iOS text also serves iPad.
 
 **iOS:**
 
+• ほかのアプリから送ったモデルを開くときに「ファイルが見つかりません」と表示される、複数の原因を修正しました。
+• サイズはミリメートルで表示されるようになりました。設定でインチも選べます。
+• iPhone Duoと横向きのiPhoneで、モデルがより見やすい位置に表示されます。背の高いモデルがサイズ表示に隠れなくなりました。
 • モデルを開くと、読み込み中も空白ではなく、ライブラリの画像がすぐに表示されます。
-• クイックルックで、ファイルのサムネールがすぐに表示され、その上に3Dモデルが現れます。
+• クイックルックで、ファイルのサムネールがすぐに表示され、同じ位置に3Dモデルが現れます。
+• 「計測」と「面で置く」で、タップがモデルから外れるとお知らせします。
+• 複数のプレートがある3MFプロジェクトで、各プレートにはそのプレートのコピーだけが表示されます。スライス済みのファイルは、その旨が表示されます。
+• 断面で、パーツが接する部分に筋が出なくなりました。
 • フォルダ内でモデルをドラッグすると、「…に移動」が画面下部に表示され、モデルに重なりません。
-• フォルダへのドラッグは移動になるため、コピーのバッジが表示されなくなりました（iOS 27・iPadOS 27以降）。
-• シートが不透明になり、iPhoneでは造形ベッドの一覧の上にモデルが見えたままになります。
 • 細かな修正と改善。
 
 **Mac:**
 
+• 計測がより確実になりました。クリックするとすぐに点が決まり、モデルから外れるとお知らせします。
+• サイズはミリメートルで表示されるようになりました。設定でインチも選べます。
 • モデルを開くと、読み込み中も空白ではなく、ライブラリの画像がすぐに表示されます。
-• クイックルックで、ファイルのサムネールがすぐに表示され、その上に3Dモデルが現れます。
+• クイックルックで、ファイルのサムネールがすぐに表示され、同じ位置に3Dモデルが現れます。
+• 背の高いモデルがサイズ表示に隠れなくなりました。
+• 複数のプレートがある3MFプロジェクトで、各プレートにはそのプレートのコピーだけが表示されます。スライス済みのファイルは、その旨が表示されます。
+• 断面で、パーツが接する部分に筋が出なくなりました。
 • フォルダ内でモデルをドラッグすると、「…に移動」が画面下部に表示され、モデルに重なりません。
-• フォルダへのドラッグは移動になるため、コピーのバッジが表示されなくなりました（macOS 26以降）。
 • 設定画面が上部のタブで切り替える形になりました。
 • 細かな修正と改善。
