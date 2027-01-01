@@ -570,7 +570,12 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
             var hit: SurfaceHit?
             if let sight { hit = await surface(along: sight) }
             guard renderer?.model?.id == modelID, tool != .none else { return }
-            if let hit, let sight { pick(hit, from: sight) } else { onSurfaceMiss?() }
+            if let hit, let sight {
+                pick(hit, from: sight)
+            } else {
+                showMiss(at: location)
+                onSurfaceMiss?()
+            }
         }
     }
 
@@ -597,6 +602,46 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
             }
         }
         onSurfaceTap?(hit, point)
+    }
+
+    /// A ring where a tap missed, in the markers' ink and halo: it opens out and fades,
+    /// or only fades with Reduce Motion on.
+    private func showMiss(at location: CGPoint) {
+        #if canImport(UIKit)
+        let host = layer
+        #else
+        guard let host = layer else { return }
+        #endif
+        let ring = CALayer()
+        ring.position = location
+        ring.opacity = 0
+        for (color, width) in [(markerHalo.strokeColor, markerHalo.lineWidth), (markerDots.strokeColor, markerDots.lineWidth)] {
+            let circle = CAShapeLayer()
+            circle.path = CGPath(ellipseIn: CGRect(x: -16, y: -16, width: 32, height: 32), transform: nil)
+            circle.fillColor = nil
+            circle.strokeColor = color
+            circle.lineWidth = width
+            ring.addSublayer(circle)
+        }
+        host.addSublayer(ring)
+
+        let fade = CAKeyframeAnimation(keyPath: "opacity")
+        fade.values = [0, 1, 1, 0]
+        fade.keyTimes = [0, 0.1, 0.5, 1]
+        let animation = CAAnimationGroup()
+        animation.animations = [fade]
+        if !Self.reduceMotion {
+            let open = CABasicAnimation(keyPath: "transform.scale")
+            open.fromValue = 0.4
+            open.toValue = 1
+            open.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            animation.animations?.append(open)
+        }
+        animation.duration = 0.9
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { ring.removeFromSuperlayer() }
+        ring.add(animation, forKey: "miss")
+        CATransaction.commit()
     }
 
     private func installMarkerLayers() {

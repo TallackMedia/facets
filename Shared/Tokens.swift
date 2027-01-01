@@ -176,6 +176,10 @@ enum Motion {
     /// A tool's "Missed the model." after a tap on empty space.
     static let missShown = Duration.seconds(2.5)
 
+    /// The tool panel's small shake at a tap that missed: each place it swings to, in points.
+    static let shake: [CGFloat] = [-8, 7, -5, 3, 0]
+    static let shakeStep: Double = 0.07
+
     /// The animation, or none with Reduce Motion on.
     static func animation(_ animation: Animation, reduceMotion: Bool) -> Animation? {
         reduceMotion ? nil : animation

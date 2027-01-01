@@ -599,6 +599,7 @@ struct ViewerScreen: View {
                 isTurned: arranged != nil,
                 autoState: autoOrient,
                 missed: showingMiss,
+                misses: feedback.missed,
                 clearPoints: { measurePoints = [] },
                 autoOrient: { autoOrientShowingLayFlat() },
                 turn: { axis in reorient(by: quarterTurn(about: axis), feel: .tick) },

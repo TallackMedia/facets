@@ -47,6 +47,8 @@ struct ToolPanel: View {
     let autoState: AutoOrientState
     /// A tap just missed the model: the hint line says so for a moment.
     let missed: Bool
+    /// How many taps have missed: the panel shakes at each, one straight after another too.
+    let misses: Int
     let clearPoints: () -> Void
     let autoOrient: () -> Void
     let turn: (SIMD3<Float>) -> Void
@@ -56,6 +58,7 @@ struct ToolPanel: View {
     /// With VoiceOver on, the model takes direct touch while a tool is open, so the
     /// instructions say how to use it that way.
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// VoiceOver lands on the panel when it opens, so its instructions are read.
     @AccessibilityFocusState private var titleFocused: Bool
 
@@ -72,6 +75,13 @@ struct ToolPanel: View {
             content
         }
         .glassCard(padding: CardPadding.toolPanel, margin: Spacing.md)
+        .keyframeAnimator(initialValue: CGFloat.zero, trigger: misses) { panel, shift in
+            panel.offset(x: reduceMotion ? 0 : shift)
+        } keyframes: { _ in
+            KeyframeTrack {
+                for shift in Motion.shake { CubicKeyframe(shift, duration: Motion.shakeStep) }
+            }
+        }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .onAppear { titleFocused = true }
         .onChange(of: tool) { titleFocused = true }
@@ -97,7 +107,7 @@ struct ToolPanel: View {
                     Text(Format.dimension(simd_distance(points[0], points[1]), units: units))
                         .font(.title2.weight(.semibold).monospacedDigit())
                     if missed {
-                        missedLabel.font(.caption)
+                        missedLabel
                     } else {
                         Text("X \(Format.dimension(delta.x, units: units)) · Y \(Format.dimension(delta.y, units: units)) · Z \(Format.dimension(delta.z, units: units))")
                             .font(.caption.monospacedDigit())
@@ -123,8 +133,12 @@ struct ToolPanel: View {
 
     /// Said in place of the hint when a tap lands off the model.
     private var missedLabel: some View {
-        Label("Missed the model. Aim for its surface.", systemImage: Symbol.missed)
-            .foregroundStyle(.primary)
+        Label {
+            Text("Missed the model. Aim for its surface.").foregroundStyle(.primary)
+        } icon: {
+            Image(systemName: Symbol.missed).foregroundStyle(.tint)
+        }
+        .font(.footnote.weight(.semibold))
     }
 
     private var measureHint: String {
