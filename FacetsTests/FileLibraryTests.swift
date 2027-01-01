@@ -273,6 +273,7 @@ import Testing
         let sent = try file("boat.3mf", in: root).url
         let contents = try Data(contentsOf: sent)
         var received: ReceivedFile? = ReceivedFile(sent)
+        _ = await received?.copy() // Opened in the background: without this the file could be gone first.
         try FileManager.default.removeItem(at: sent)
         let copy = try #require(await received?.copy())
         #expect(copy.lastPathComponent == "boat.3mf")
