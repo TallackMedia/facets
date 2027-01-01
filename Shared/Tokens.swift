@@ -95,6 +95,8 @@ enum Size {
     static let tipGlyphWidth: CGFloat = 28
     /// A tip's close button as drawn (its hit area is `minTapTarget`).
     static let smallCloseButton: CGFloat = 30
+    /// Kept round a dragged card on the Mac, for a selected one's outline and name wash.
+    static let dragPictureRoom: CGFloat = max(Stroke.outline, Spacing.xs)
     /// The glyph row above a tool button's title.
     static let toolGlyphHeight: CGFloat = 22
     /// The Settings gear at the foot of the Mac's sidebar.

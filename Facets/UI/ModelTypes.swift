@@ -96,7 +96,11 @@ extension View {
     @ViewBuilder
     func libraryDraggable(_ item: LibraryItem) -> some View {
         #if os(macOS)
-        draggable(containerItemID: item.url)
+        // The drag's picture stops at the view's edge, and a selected card's outline and
+        // name wash sit outside it: take them in, then give the space back.
+        padding(Size.dragPictureRoom)
+            .draggable(containerItemID: item.url)
+            .padding(-Size.dragPictureRoom)
         #else
         // The container drags are iOS 27 and later, and iOS has no multi-selection in
         // the library to carry, so a card or row drags itself.

@@ -185,6 +185,20 @@ enum RepoSources {
         #expect(found.isEmpty, "use .libraryDraggable(_:) and .libraryDragContainer(selection:) (ModelTypes.swift): \(found)")
     }
 
+    /// A selected card's outline is drawn outside the card, where the Mac's drag picture
+    /// stops: the drag takes in that much more.
+    @Test func macDragPictureTakesInTheSelection() throws {
+        let text = try String(contentsOf: RepoSources.root.appending(path: "Facets/UI/ModelTypes.swift"), encoding: .utf8)
+        #expect(text.contains(/padding\(Size\.dragPictureRoom\)\s*\.draggable\(containerItemID: item\.url\)\s*\.padding\(-Size\.dragPictureRoom\)/))
+        #expect(Size.dragPictureRoom >= Stroke.outline && Size.dragPictureRoom >= Spacing.xs)
+    }
+
+    /// Left to the system, the Mac Settings bar fades in and out under the pointer.
+    @Test func macSettingsBarKeepsItsBackground() throws {
+        let text = try String(contentsOf: RepoSources.root.appending(path: "Facets/App/FacetsApp.swift"), encoding: .utf8)
+        #expect(text.contains(".toolbarBackgroundVisibility(.visible, for: .windowToolbar)"))
+    }
+
     /// The text from a `.sheet(` or `.popover(` to the end of its content closure.
     static func presentedContent(in text: String) -> [(line: Int, text: Substring)] {
         var found: [(line: Int, text: Substring)] = []

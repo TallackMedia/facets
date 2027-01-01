@@ -253,6 +253,11 @@ private struct SettingsWindow: View {
             Tab("About", systemImage: Symbol.about, value: Page.about) { AboutView() }
         }
         .formStyle(.grouped)
+        // Left to the system, the bar behind the tabs faded in under the pointer and
+        // flashed at each click. The window's own colour, since a scrolled page shows
+        // through a bar with none.
+        .toolbarBackground(Color(nsColor: .windowBackgroundColor), for: .windowToolbar)
+        .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
         .frame(minWidth: 460, idealWidth: 520, minHeight: 480, idealHeight: 640)
         .toastHost()
         .environment(toasts)
