@@ -283,8 +283,8 @@ Two tests keep this honest (see [docs/consistency.md](docs/consistency.md)): `So
 | A row or card action (Delete, Rename, Remove, Restore) | `RowAction` (`RowActions.swift`) | A button with its own title, symbol or role |
 | Whole-list actions (Restore All, Delete All) | `.listActions(shown:leading:trailing:)` (`Platform.swift`) | A toolbar on iOS and a bar on the Mac, each by hand |
 | A platform difference (images, bookmarks, VoiceOver, bar placements) | `PlatformImage`, `Bookmark`, `Spoken`, `.bottomControls` (`Platform.swift`) | `#if os` for looks in a screen |
-| A grid card's long-press menu on iPhone and iPad | `.libraryCardMenu(_:actions:)` (`ModelTypes.swift`): the same picture a drag carries | `.contextMenu` on a card |
-| A library card or row as a drag source (onto a folder, out to the Finder, Files or a slicer) | `.libraryDraggable(_:)`, `.libraryDragContainer(selection:)`, `LibraryDragItem` (`ModelTypes.swift`) | `.draggable`, `.onDrag` or `dragContainer` in a screen |
+| A grid card's long-press menu and drag on iPhone and iPad | `.libraryCardActions(_:menu:)`, `LibraryDragItem` (`ModelTypes.swift`): one picture for both | `.contextMenu` or `.draggable` on a card |
+| A library card or row as a drag source on the Mac (onto a folder, out to the Finder or a slicer) | `.libraryDraggable(_:)`, `.libraryDragContainer(selection:)` (`ModelTypes.swift`) | `.draggable`, `.onDrag` or `dragContainer` in a screen |
 | Where a drop will land (the library page, a folder's card or row) | `.dropHighlight(_:cornerRadius:inset:)` (`ModelTypes.swift`) | A dashed outline by hand |
 | The zoom from a card into the viewer | `.zoomSource(id:in:)`, `.zoomDestination(id:in:)` (`ModelTypes.swift`) | A matched transition by hand |
 | A MeshKit name on screen (preset views, plates, units) | `localizedTitle` (`MeshKitNames.swift`) | MeshKit's English `title` |

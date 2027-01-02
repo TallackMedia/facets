@@ -220,8 +220,7 @@ struct FolderView: View {
                         })
                         .buttonStyle(.plain)
                         .zoomSource(id: item.url, in: zoom)
-                        .libraryDraggable(item)
-                        .libraryCardMenu(item) { actions(for: item) }
+                        .libraryCardActions(item) { actions(for: item) }
                         #endif
                     }
                 }

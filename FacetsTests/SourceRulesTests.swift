@@ -177,7 +177,7 @@ enum RepoSources {
     /// A library drag is set up once, so the Mac's selection drag and iOS's file drag can't drift.
     @Test func dragSourcesComeFromLibraryDraggable() {
         let found = Self.violations(except: ["ModelTypes.swift"]) { Self.matches(#"\.(draggable|onDrag|dragContainer)\("#, $0.text) }
-        #expect(found.isEmpty, "use .libraryDraggable(_:) and .libraryDragContainer(selection:) (ModelTypes.swift): \(found)")
+        #expect(found.isEmpty, "use .libraryCardActions(_:menu:) on iOS, .libraryDraggable(_:) and .libraryDragContainer(selection:) on the Mac (ModelTypes.swift): \(found)")
     }
 
     /// A selected card's outline is drawn outside the card, where the Mac's drag picture
@@ -205,10 +205,11 @@ enum RepoSources {
         }
     }
 
-    /// A long-press menu without its own picture jumps to the corner as a drag leaves it.
+    /// A long-press menu without its own picture jumps to the corner as a drag leaves it,
+    /// and a card whose place empties inside its menu is blank as the drag begins.
     @Test func gridCardMenusCarryTheCardsPicture() throws {
-        let text = try String(contentsOf: RepoSources.root.appending(path: "Facets/Library/FolderView.swift"), encoding: .utf8)
-        #expect(text.contains(/\.libraryDraggable\(item\)\s*\.libraryCardMenu\(item\)/))
+        let text = try String(contentsOf: RepoSources.root.appending(path: "Facets/UI/ModelTypes.swift"), encoding: .utf8)
+        #expect(text.contains(/\.draggable\(LibraryDragItem\(url: item\.url\)\) \{ picture \}[^}]*\.contextMenu \{ menu \} preview: \{ picture \}\s*(\/\/[^\n]*\s*)*\.opacity\(absence\.drag/))
     }
 
     /// A card's place empties for its drag and always fills again, whatever order the

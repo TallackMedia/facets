@@ -88,28 +88,23 @@ extension View {
         #endif
     }
 
+    #if os(macOS)
     /// A library card or row as a drag source, carrying its file URL: dropped on a folder's
-    /// card or row it moves there (`FileLibrary.dropMoves`), out to the Finder, Files or a
-    /// slicer it's the file. On the Mac a selected card brings the whole selection, with
-    /// `.libraryDragContainer(selection:)` round the cards. On iOS a drag begun on a List
-    /// row doesn't land on anything in the app (seen on iOS 27.0).
-    @ViewBuilder
+    /// card or row it moves there (`FileLibrary.dropMoves`), out to the Finder or a slicer
+    /// it's the file. A selected card brings the whole selection, with
+    /// `.libraryDragContainer(selection:)` round the cards. iOS: `.libraryCardActions`.
     func libraryDraggable(_ item: LibraryItem) -> some View {
-        #if os(macOS)
         // The drag's picture stops at the view's edge, and a selected card's outline and
         // name wash sit outside it: take them in, then give the space back.
         padding(Size.dragPictureRoom)
             .draggable(containerItemID: item.url)
             .padding(-Size.dragPictureRoom)
-        #else
-        // The container drags are iOS 27 and later, and iOS has no multi-selection in
-        // the library to carry, so a card or row drags itself.
-        modifier(CardDrag(item: item))
-        #endif
     }
+    #endif
 
     /// Round the library's cards or rows on the Mac: a drag from a selected one carries
-    /// the whole selection. Nothing on iOS (see `libraryDraggable(_:)`).
+    /// the whole selection. Nothing on iOS, which has no
+    /// multi-selection in the library to carry.
     @ViewBuilder
     func libraryDragContainer(selection: Set<URL>) -> some View {
         #if os(macOS)
@@ -137,31 +132,19 @@ enum LibraryDrag {
 
 #if os(iOS)
 extension View {
-    /// A grid card's long-press menu, under the same picture a drag carries. Without a
-    /// picture of its own, the menu jumps to the screen's corner as a drag leaves it
-    /// (iPadOS 27.3).
-    func libraryCardMenu(_ item: LibraryItem, @ViewBuilder actions: () -> some View) -> some View {
-        modifier(CardMenu(item: item, actions: actions()))
+    /// A grid card's long-press menu and its drag, under one picture. A List row gets
+    /// neither: a drag begun on one doesn't land on anything in the app (seen on iOS 27.0).
+    func libraryCardActions(_ item: LibraryItem, @ViewBuilder menu: () -> some View) -> some View {
+        modifier(CardActions(item: item, menu: menu()))
     }
 }
 
-private struct CardMenu<Actions: View>: ViewModifier {
+/// The menu and the drag each get the same picture. Left to the system, the menu jumps to
+/// the screen's corner as a drag leaves it (iPadOS 27.3), and the drag's picture fades
+/// almost away as the menu closes, then comes back a different size.
+private struct CardActions<Menu: View>: ViewModifier {
     let item: LibraryItem
-    let actions: Actions
-    @State private var width = Size.gridCardMin
-    @Environment(ViewerSettings.self) private var settings
-
-    func body(content: Content) -> some View {
-        content
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-            .contextMenu { actions } preview: { LiftedCard(item: item, width: width, settings: settings) }
-    }
-}
-
-/// A card's drag, with its own picture. Left to the system, a drag begun from the
-/// long-press menu faded almost away as the menu closed, then came back a different size.
-private struct CardDrag: ViewModifier {
-    let item: LibraryItem
+    let menu: Menu
     /// The card's width: the same size finds the picture the card already shows.
     @State private var width = Size.gridCardMin
     @State private var absence = CardAbsence<DragSession.ID>()
@@ -170,15 +153,20 @@ private struct CardDrag: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-            // The card's place is empty until the drag ends. Left to the system, it
-            // stays full, or empties and fills again mid-drag when a menu was open.
-            .opacity(absence.drag == nil ? 1 : 0)
             // Pressed again just after a drop, the card lifts without its menu: only its
             // picture then, or the whole card shows in a square-cornered box.
             .contentShape(.dragPreview, CardPicture())
-            .draggable(LibraryDragItem(url: item.url)) { LiftedCard(item: item, width: width, settings: settings) }
+            .draggable(LibraryDragItem(url: item.url)) { picture }
             .modifier(DragProgress(url: item.url, absence: $absence))
+            .contextMenu { menu } preview: { picture }
+            // The card's place is empty until the drag ends. Left to the system, it
+            // stays full, or empties and fills again mid-drag when a menu was open.
+            // Outside the menu: the lifted card starts as a live copy of what's inside,
+            // and went blank with it.
+            .opacity(absence.drag == nil ? 1 : 0)
     }
+
+    private var picture: LiftedCard { LiftedCard(item: item, width: width, settings: settings) }
 }
 
 private struct DragProgress: ViewModifier {
