@@ -109,14 +109,14 @@ struct FolderView: View {
             .onDrop(of: isBrowsing ? [] : Self.dropTypes, isTargeted: $dropTargeted) { providers in
                 !isBrowsing && acceptDrop(providers, into: folder)
             }
-            .tracksLocalDrag($localDrag)
+            .tracksLocalDrag($localDrag, isTargeted: $dropTargeted)
             .movesLocalDrops(to: folder, root: library.root)
             // A card dragged from this page can't drop on it: outline the page only for
             // files from elsewhere.
             .overlay { PageDropOutline(isTargeted: dropTargeted && dropFolder == nil && !parentTargeted && !localDrag, edge: pickerEdge) }
             .coordinateSpace(.named(PageDropOutline.page))
             .overlay(alignment: .bottom) { parentDropTarget }
-            .animation(Motion.animation(Motion.standard, reduceMotion: reduceMotion), value: dropTargeted || dropFolder != nil || parentTargeted)
+            .animation(Motion.animation(Motion.standard, reduceMotion: reduceMotion), value: dragOverPage)
             // The new-user tour, a card at a time above the tab bar.
             .overlay(alignment: .bottom) {
                 FloatingTip(tip: libraryTip)
@@ -515,12 +515,18 @@ struct FolderView: View {
         return folder.deletingLastPathComponent()
     }
 
+    /// Something is dragged over the page, or a card of its own has been picked up.
+    private var dragOverPage: Bool {
+        dropTargeted || dropFolder != nil || parentTargeted
+            || LibraryDrag.shared.absence.card?.deletingLastPathComponent().standardizedFileURL.path == folder.standardizedFileURL.path
+    }
+
     /// While something is dragged over a subfolder, a chip floating at the bottom, clear
     /// of the cards (at the top it covered the first row on an iPad mini), takes it up a
     /// level: the way out that a folder card gives the way in.
     @ViewBuilder
     private var parentDropTarget: some View {
-        if let parent = enclosingFolder, dropTargeted || dropFolder != nil || parentTargeted {
+        if let parent = enclosingFolder, dragOverPage {
             let name = parent.standardizedFileURL.path == library.root.standardizedFileURL.path ? String(localized: "Library") : parent.lastPathComponent
             Label(String(localized: "Move to \(name)"), systemImage: Symbol.enclosingFolder)
                 .font(.subheadline.weight(.semibold))

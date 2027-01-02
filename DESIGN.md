@@ -283,7 +283,7 @@ Two tests keep this honest (see [docs/consistency.md](docs/consistency.md)): `So
 | A row or card action (Delete, Rename, Remove, Restore) | `RowAction` (`RowActions.swift`) | A button with its own title, symbol or role |
 | Whole-list actions (Restore All, Delete All) | `.listActions(shown:leading:trailing:)` (`Platform.swift`) | A toolbar on iOS and a bar on the Mac, each by hand |
 | A platform difference (images, bookmarks, VoiceOver, bar placements) | `PlatformImage`, `Bookmark`, `Spoken`, `.bottomControls` (`Platform.swift`) | `#if os` for looks in a screen |
-| A grid card's long-press menu and drag on iPhone and iPad | `.libraryCardActions(_:menu:)`, `LibraryDragItem` (`ModelTypes.swift`): one picture for both | `.contextMenu` or `.draggable` on a card |
+| A grid card's long-press menu and drag on iPhone and iPad | `.libraryCardActions(_:menu:)`, `LibraryDragItem` (`ModelTypes.swift`): one picture for both; `LibraryDrag.shared` is the card being dragged | `.contextMenu` or `.draggable` on a card |
 | A library card or row as a drag source on the Mac (onto a folder, out to the Finder or a slicer) | `.libraryDraggable(_:)`, `.libraryDragContainer(selection:)` (`ModelTypes.swift`) | `.draggable`, `.onDrag` or `dragContainer` in a screen |
 | Where a drop will land (the library page, a folder's card or row) | `.dropHighlight(_:cornerRadius:inset:)` (`ModelTypes.swift`) | A dashed outline by hand |
 | The zoom from a card into the viewer | `.zoomSource(id:in:)`, `.zoomDestination(id:in:)` (`ModelTypes.swift`) | A matched transition by hand |

@@ -209,25 +209,54 @@ enum RepoSources {
     /// and a card whose place empties inside its menu is blank as the drag begins.
     @Test func gridCardMenusCarryTheCardsPicture() throws {
         let text = try String(contentsOf: RepoSources.root.appending(path: "Facets/UI/ModelTypes.swift"), encoding: .utf8)
-        #expect(text.contains(/\.draggable\(LibraryDragItem\(url: item\.url\)\) \{ picture \}[^}]*\.contextMenu \{ menu \} preview: \{ picture \}\s*(\/\/[^\n]*\s*)*\.opacity\(absence\.drag/))
+        #expect(text.contains(/\.draggable\(LibraryDragItem\(url: item\.url\)\) \{ picture \}[^}]*\.contextMenu \{ menu \} preview: \{ picture \}\s*(\/\/[^\n]*\s*)*\.animation\(isAway [^\n]*\.opacity\(isAway/))
     }
 
     /// A card's place empties for its drag and always fills again, whatever order the
     /// system reports the drag in.
     @Test func draggedCardsComeBack() throws {
+        let card = URL(filePath: "/Library/Test/Bracket.stl")
         var absence = CardAbsence<Int>()
-        absence.begin(1)
-        #expect(absence.drag == 1)
+        absence.begin(1, card: card)
+        #expect(absence.card == card)
         absence.end(1)
-        absence.begin(1)
-        #expect(absence.drag == nil)
-        absence.begin(2)
+        absence.begin(1, card: card)
+        #expect(absence.card == nil)
+        absence.begin(2, card: card)
         absence.end(1)
-        #expect(absence.drag == 2)
+        #expect(absence.card == card)
         absence.end(2)
-        #expect(absence.drag == nil)
+        #expect(absence.card == nil)
+        // Let go where nothing happens: back at once, and the drag's late reports change nothing.
+        absence.begin(3, card: card)
+        absence.callOff()
+        #expect(absence.card == nil)
+        absence.begin(3, card: card)
+        absence.end(3)
+        #expect(absence.card == nil)
         let text = try String(contentsOf: RepoSources.root.appending(path: "Facets/UI/ModelTypes.swift"), encoding: .utf8)
         #expect(text.contains("Task.sleep(for: Motion.dragLimit)"))
+    }
+
+    /// A drop that's called off never clears `isTargeted`: the page's drop session has to,
+    /// or "Move to Library" stays on screen after the drag.
+    @Test func calledOffDropsClearThePage() throws {
+        let types = try String(contentsOf: RepoSources.root.appending(path: "Facets/UI/ModelTypes.swift"), encoding: .utf8)
+        #expect(types.contains("isTargeted.wrappedValue = session.phase == .entering || session.phase == .active"))
+        #expect(types.contains("if case .ended(.cancel) = session.phase { LibraryDrag.shared.absence.callOff() }"))
+        let page = try String(contentsOf: RepoSources.root.appending(path: "Facets/Library/FolderView.swift"), encoding: .utf8)
+        #expect(page.contains(".tracksLocalDrag($localDrag, isTargeted: $dropTargeted)"))
+    }
+
+    /// A lifted card is drawn once and kept: it takes any picture in memory, and is made
+    /// again when the card's own picture arrives, or it stays a cloud or a grey cube.
+    @Test func liftedCardsShowTheCardsPicture() throws {
+        let thumbnail = try String(contentsOf: RepoSources.root.appending(path: "Facets/Library/ModelThumbnail.swift"), encoding: .utf8)
+        #expect(thumbnail.contains("let image = image ?? ThumbnailStore.shared.cached(key)"))
+        #expect(thumbnail.contains("ThumbnailStore.shared.cachedShared(for: url"))
+        let types = try String(contentsOf: RepoSources.root.appending(path: "Facets/UI/ModelTypes.swift"), encoding: .utf8)
+        #expect(types.contains(".onPreferenceChange(ThumbnailShown.self) { shown = $0 }"))
+        #expect(types.contains(".id(shown)"))
     }
 
     /// The text from a `.sheet(` or `.popover(` to the end of its content closure.

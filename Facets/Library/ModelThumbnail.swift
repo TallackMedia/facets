@@ -1,5 +1,11 @@
 import SwiftUI
 
+/// The picture a thumbnail shows, once it has one.
+struct ThumbnailShown: PreferenceKey {
+    static var defaultValue: ObjectIdentifier? { nil }
+    static func reduce(value: inout ObjectIdentifier?, nextValue: () -> ObjectIdentifier?) { value = value ?? nextValue() }
+}
+
 /// A model's rendered picture on a soft card, with a cube while it renders.
 struct ModelThumbnail: View {
     let url: URL
@@ -25,11 +31,13 @@ struct ModelThumbnail: View {
             let pixels = Self.pixelSize(for: geometry.size, scale: displayScale)
             let look = ThumbnailStore.Look(colorHex: settings?.colorHex ?? Palette.filamentOrange, usesFileColors: settings?.usesFileColors ?? true)
             let key = ThumbnailStore.key(for: url, size: size, modified: modified, pixelSize: pixels, look: look)
+            let image = image ?? ThumbnailStore.shared.cached(key)
+                ?? (isDownloaded ? nil : ThumbnailStore.shared.cachedShared(for: url, modified: modified, pixelSize: pixels, look: look))
             ZStack {
                 if showsBackdrop {
                     Rectangle().fill(Palette.tileGradient(pureBlack: settings?.pureBlack ?? false))
                 }
-                if let image = image ?? (isDownloaded ? ThumbnailStore.shared.cached(key) : nil) {
+                if let image {
                     Image(platformImage: image)
                         .resizable()
                         .scaledToFit()
@@ -56,8 +64,9 @@ struct ModelThumbnail: View {
                         .padding(geometry.size.width * 0.05) // rule-ok: a share of the tile, part of the thumbnail's own drawing
                 }
             }
+            .preference(key: ThumbnailShown.self, value: image.map(ObjectIdentifier.init))
             .task(id: "\(key)|\(isDownloaded)") {
-                image = nil
+                self.image = nil
                 failed = false
                 // A picture already drawn here comes first, never queued behind a render.
                 var result = await ThumbnailStore.shared.local(for: url, size: size, modified: modified, pixelSize: pixels, look: look)
@@ -75,7 +84,7 @@ struct ModelThumbnail: View {
                     }
                 }
                 guard !Task.isCancelled else { return }
-                image = result
+                self.image = result
                 failed = result == nil
             }
         }

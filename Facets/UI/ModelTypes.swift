@@ -72,13 +72,19 @@ extension View {
         }
     }
 
-    /// Whether the drag over this view began inside Facets. On iOS that's a card from
+    /// Whether the drag over this page began inside Facets. On iOS that's a card from
     /// the folder on screen. Always false before iOS 27, which can't tell.
+    /// Keeps `isTargeted` true to the drag as well: a drop that's called off never clears
+    /// it, and the "Move to …" chip stayed up. That card comes straight back, too.
     @ViewBuilder
-    func tracksLocalDrag(_ isLocal: Binding<Bool>) -> some View {
+    func tracksLocalDrag(_ isLocal: Binding<Bool>, isTargeted: Binding<Bool>) -> some View {
         #if os(iOS)
         if #available(iOS 27, *) {
-            onDropSessionUpdated { isLocal.wrappedValue = $0.localSession != nil }
+            onDropSessionUpdated { session in
+                isLocal.wrappedValue = session.localSession != nil
+                isTargeted.wrappedValue = session.phase == .entering || session.phase == .active
+                if case .ended(.cancel) = session.phase { LibraryDrag.shared.absence.callOff() }
+            }
         } else {
             self
         }
@@ -116,15 +122,35 @@ extension View {
     }
 }
 
-/// The library card being dragged, for the places it can be dropped.
-@MainActor
-enum LibraryDrag {
+/// The library card being dragged, for its own place and the places it can be dropped.
+@MainActor @Observable
+final class LibraryDrag {
+    static let shared = LibraryDrag()
     /// Set as an iOS drag begins; the Mac's drags don't say.
-    static var source: URL?
+    @ObservationIgnored var source: URL?
+    var absence = CardAbsence<DragSession.ID>()
+
+    func update(_ session: DragSession, of card: URL) {
+        let id = session.id
+        switch session.phase {
+        case .initial, .active:
+            source = card
+            guard absence.drag != id else { return }
+            absence.begin(id, card: card)
+            // A card once stayed invisible after its drag, so its place fills again
+            // after a while even if the drag's end never arrives.
+            Task {
+                try? await Task.sleep(for: Motion.dragLimit)
+                absence.end(id)
+            }
+        default:
+            absence.end(id)
+        }
+    }
 
     @available(iOS 27, macOS 26, *)
     static func operation(to folder: URL, root: URL) -> DropOperation {
-        guard let source else { return .move }
+        guard let source = shared.source else { return .move }
         guard LibraryLocation.contains(source, in: root) else { return .copy }
         return FileLibrary.dropMoves([source], into: folder, root: root).isEmpty ? .cancel : .move
     }
@@ -147,59 +173,40 @@ private struct CardActions<Menu: View>: ViewModifier {
     let menu: Menu
     /// The card's width: the same size finds the picture the card already shows.
     @State private var width = Size.gridCardMin
-    @State private var absence = CardAbsence<DragSession.ID>()
+    @State private var shown: ObjectIdentifier?
     @Environment(ViewerSettings.self) private var settings
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var isAway: Bool { LibraryDrag.shared.absence.card == item.url }
 
     func body(content: Content) -> some View {
         content
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .onPreferenceChange(ThumbnailShown.self) { shown = $0 }
             // Pressed again just after a drop, the card lifts without its menu: only its
             // picture then, or the whole card shows in a square-cornered box.
             .contentShape(.dragPreview, CardPicture())
             .draggable(LibraryDragItem(url: item.url)) { picture }
-            .modifier(DragProgress(url: item.url, absence: $absence))
+            .modifier(DragProgress(url: item.url))
             .contextMenu { menu } preview: { picture }
             // The card's place is empty until the drag ends. Left to the system, it
             // stays full, or empties and fills again mid-drag when a menu was open.
             // Outside the menu: the lifted card starts as a live copy of what's inside,
             // and went blank with it.
-            .opacity(absence.drag == nil ? 1 : 0)
+            .animation(isAway ? nil : Motion.animation(Motion.standard, reduceMotion: reduceMotion)) { $0.opacity(isAway ? 0 : 1) }
     }
 
-    private var picture: LiftedCard { LiftedCard(item: item, width: width, settings: settings) }
+    private var picture: LiftedCard { LiftedCard(item: item, width: width, settings: settings, shown: shown) }
 }
 
 private struct DragProgress: ViewModifier {
     let url: URL
-    @Binding var absence: CardAbsence<DragSession.ID>
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         if #available(iOS 27, *) {
-            content
-                .onDragSessionUpdated { session in
-                    switch session.phase {
-                    case .initial, .active:
-                        LibraryDrag.source = url
-                        absence.begin(session.id)
-                    default:
-                        end(session.id)
-                    }
-                }
-                // A card once stayed invisible after its drag, so its place fills again
-                // after a while even if the drag's end never arrives.
-                .task(id: absence.drag) {
-                    guard let drag = absence.drag else { return }
-                    try? await Task.sleep(for: Motion.dragLimit)
-                    if !Task.isCancelled { end(drag) }
-                }
+            content.onDragSessionUpdated { LibraryDrag.shared.update($0, of: url) }
         } else {
             content
         }
-    }
-
-    private func end(_ drag: DragSession.ID) {
-        withAnimation(Motion.animation(Motion.standard, reduceMotion: reduceMotion)) { absence.end(drag) }
     }
 }
 
@@ -208,6 +215,9 @@ private struct LiftedCard: View {
     let item: LibraryItem
     let width: CGFloat
     let settings: ViewerSettings
+    /// The picture the card shows. A lifted picture is kept from one press to the next,
+    /// so one made before the card's had arrived stayed a grey cube.
+    let shown: ObjectIdentifier?
 
     var body: some View {
         Group {
@@ -215,6 +225,7 @@ private struct LiftedCard: View {
                 FolderTile()
             } else {
                 ModelThumbnail(url: item.url, size: item.size, modified: item.modified, isDownloaded: item.isDownloaded)
+                    .id(shown)
             }
         }
         .frame(width: width, height: width)
