@@ -155,7 +155,12 @@ struct SettingsView: View {
                     Text("Facets is free and open source. It makes no network connections of its own and collects nothing; your library syncs through your own iCloud Drive.")
                 }
             }
+            #if os(macOS)
+            // The window's title names its tab, as in every Mac Settings window.
+            .navigationTitle("General")
+            #else
             .navigationTitle("Settings")
+            #endif
             .task { cacheSize = await ThumbnailStore.shared.diskUsage() }
             #if DEBUG && os(iOS)
             .navigationDestination(item: $debugPage) { page in

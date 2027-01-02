@@ -95,7 +95,6 @@ final class ViewerSettings {
     var pureBlack: Bool {
         didSet {
             defaults.set(pureBlack, forKey: "display.pureBlack")
-            SharedSettings.pureBlack = pureBlack
         }
     }
 
@@ -188,8 +187,6 @@ final class ViewerSettings {
         customBedDepth = defaults.object(forKey: "viewer.bed.depth") as? Float ?? 256
         customBedHeight = defaults.object(forKey: "viewer.bed.height") as? Float ?? 256
         units = MeasurementUnits.saved(in: defaults)
-        // Earlier builds kept Pure Black only here; let Quick Look see it too.
-        SharedSettings.pureBlack = pureBlack
     }
 
     var color: Color {

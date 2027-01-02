@@ -282,6 +282,7 @@ Two tests keep this honest (see [docs/consistency.md](docs/consistency.md)): `So
 | A row or card action (Delete, Rename, Remove, Restore) | `RowAction` (`RowActions.swift`) | A button with its own title, symbol or role |
 | Whole-list actions (Restore All, Delete All) | `.listActions(shown:leading:trailing:)` (`Platform.swift`) | A toolbar on iOS and a bar on the Mac, each by hand |
 | A platform difference (images, bookmarks, VoiceOver, bar placements) | `PlatformImage`, `Bookmark`, `Spoken`, `.bottomControls` (`Platform.swift`) | `#if os` for looks in a screen |
+| A grid card's long-press menu on iPhone and iPad | `.libraryCardMenu(_:actions:)` (`ModelTypes.swift`): the same picture a drag carries | `.contextMenu` on a card |
 | A library card or row as a drag source (onto a folder, out to the Finder, Files or a slicer) | `.libraryDraggable(_:)`, `.libraryDragContainer(selection:)`, `LibraryDragItem` (`ModelTypes.swift`) | `.draggable`, `.onDrag` or `dragContainer` in a screen |
 | Where a drop will land (the library page, a folder's card or row) | `.dropHighlight(_:cornerRadius:inset:)` (`ModelTypes.swift`) | A dashed outline by hand |
 | The zoom from a card into the viewer | `.zoomSource(id:in:)`, `.zoomDestination(id:in:)` (`ModelTypes.swift`) | A matched transition by hand |
@@ -293,7 +294,6 @@ Two tests keep this honest (see [docs/consistency.md](docs/consistency.md)): `So
 | Reading a model that may be in iCloud | `CoordinatedRead.model(at:)` (`CoordinatedRead.swift`) | `ModelLoader.load` without a coordinator |
 | A short use of a picked file or bookmark | `url.withSecurityScope { }` | Unbalanced `start`/`stopAccessingSecurityScopedResource` |
 | A model's tidy name | `Format.title(fromFileName:)`, `Format.title(of:)` (`Format.swift`) | Trimming extensions and underscores in a screen |
-| A setting the Quick Look extensions read (Pure Black) | `SharedSettings` (`SharedSettings.swift`) | The app group read by hand |
 | How large a model Quick Look draws (size limits, and the memory a load will need against what's left), and telling a 3MF | `QuickLookLimits` (`QuickLookLimits.swift`), `QuickLookLimits.estimatedPeak(format:fileSize:modelEntries:)`, `ModelLoader.isZip(at:)` | Limits, a memory check or a ZIP check of an extension's own |
 | What the Quick Look preview shows for a model too large to draw | `PreviewContent` (`PreviewViewController.swift`): the file's picture over a caption | Throwing to the system, which shows only its file card |
 | The picture a 3MF carries (the thumbnail's and the preview's fallback) | `ThreeMFReader.thumbnailImage(at:)` | `UIImage(data:)` or `NSImage(data:)` on the package's picture in an extension |

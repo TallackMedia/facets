@@ -51,7 +51,7 @@ targets:
     entitlements:
       path: Facets/Facets.entitlements
       properties:
-        # Shared with the Quick Look preview, for Pure Black.
+        # Shared with the Quick Look preview; only its debug switch (debug.forceTooLarge) reads it.
         com.apple.security.application-groups:
           - group.$(FACETS_BUNDLE_ID)
         com.apple.developer.icloud-container-identifiers:

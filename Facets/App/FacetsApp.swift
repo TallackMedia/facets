@@ -248,7 +248,7 @@ private struct SettingsWindow: View {
     var body: some View {
         TabView(selection: $page) {
             Tab("General", systemImage: Symbol.settings, value: Page.general) { SettingsView() }
-            Tab("Printer", systemImage: Symbol.printerBed, value: Page.printerBed) { PrinterBedPicker() }
+            Tab("Printer Bed", systemImage: Symbol.printerBed, value: Page.printerBed) { PrinterBedPicker() }
             Tab("Recently Deleted", systemImage: Symbol.recentlyDeleted, value: Page.recentlyDeleted) { RecentlyDeletedView() }
             Tab("About", systemImage: Symbol.about, value: Page.about) { AboutView() }
         }

@@ -59,14 +59,14 @@ extension View {
 }
 
 extension View {
-    /// A drop target that moves the library's own cards says so: the drag shows no copy
-    /// "+" when it began in Facets (it moves; see `FileLibrary.dropMoves`). Files from
-    /// elsewhere are still copies. iOS 26 can't tell, so it keeps the system's badge.
+    /// A drop target says what a drop of one of the library's own cards does there: it
+    /// moves (no copy "+"), or nothing happens where the file already is, so the drag is
+    /// called off; accepted instead, the card shrinks away as if it had gone somewhere.
+    /// Files from elsewhere are copies. iOS 26 can't tell, so it keeps the system's badge.
     @ViewBuilder
-    func movesLocalDrops() -> some View {
+    func movesLocalDrops(to folder: URL, root: URL) -> some View {
         if #available(iOS 27, macOS 26, *) {
-            // shortcut: a card dragged from a Browse location in another window also reads as a move, though it's copied in; rare, until drags carry their source.
-            dropConfiguration { DropConfiguration(operation: $0.localSession != nil ? .move : .copy) }
+            dropConfiguration { DropConfiguration(operation: $0.localSession == nil ? .copy : LibraryDrag.operation(to: folder, root: root)) }
         } else {
             self
         }
@@ -121,36 +121,108 @@ extension View {
     }
 }
 
+/// The library card being dragged, for the places it can be dropped.
+@MainActor
+enum LibraryDrag {
+    /// Set as an iOS drag begins; the Mac's drags don't say.
+    static var source: URL?
+
+    @available(iOS 27, macOS 26, *)
+    static func operation(to folder: URL, root: URL) -> DropOperation {
+        guard let source else { return .move }
+        guard LibraryLocation.contains(source, in: root) else { return .copy }
+        return FileLibrary.dropMoves([source], into: folder, root: root).isEmpty ? .cancel : .move
+    }
+}
+
 #if os(iOS)
-/// A card's drag, with its own picture. Left to the system, a drag begun from the
-/// long-press menu faded almost away as the menu closed, then came back a different size.
-private struct CardDrag: ViewModifier {
+extension View {
+    /// A grid card's long-press menu, under the same picture a drag carries. Without a
+    /// picture of its own, the menu jumps to the screen's corner as a drag leaves it
+    /// (iPadOS 27.3).
+    func libraryCardMenu(_ item: LibraryItem, @ViewBuilder actions: () -> some View) -> some View {
+        modifier(CardMenu(item: item, actions: actions()))
+    }
+}
+
+private struct CardMenu<Actions: View>: ViewModifier {
     let item: LibraryItem
-    /// The card's width: the same size finds the picture the card already shows.
+    let actions: Actions
     @State private var width = Size.gridCardMin
     @Environment(ViewerSettings.self) private var settings
 
     func body(content: Content) -> some View {
         content
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .contextMenu { actions } preview: { LiftedCard(item: item, width: width, settings: settings) }
+    }
+}
+
+/// A card's drag, with its own picture. Left to the system, a drag begun from the
+/// long-press menu faded almost away as the menu closed, then came back a different size.
+private struct CardDrag: ViewModifier {
+    let item: LibraryItem
+    /// The card's width: the same size finds the picture the card already shows.
+    @State private var width = Size.gridCardMin
+    @State private var isDragged = false
+    @Environment(ViewerSettings.self) private var settings
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            // The card's place is empty until the drag ends. Left to the system, it
+            // stays full, or empties and fills again mid-drag when a menu was open.
+            .opacity(isDragged ? 0 : 1)
             // Pressed again just after a drop, the card lifts without its menu: only its
             // picture then, or the whole card shows in a square-cornered box.
             .contentShape(.dragPreview, CardPicture())
-            .draggable(LibraryDragItem(url: item.url)) {
-                Group {
-                    if item.isFolder {
-                        FolderTile()
-                    } else {
-                        ModelThumbnail(url: item.url, size: item.size, modified: item.modified, isDownloaded: item.isDownloaded)
-                    }
+            .draggable(LibraryDragItem(url: item.url)) { LiftedCard(item: item, width: width, settings: settings) }
+            .modifier(DragProgress(url: item.url, isDragged: $isDragged))
+    }
+}
+
+private struct DragProgress: ViewModifier {
+    let url: URL
+    @Binding var isDragged: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        if #available(iOS 27, *) {
+            content.onDragSessionUpdated { session in
+                switch session.phase {
+                case .initial, .active:
+                    LibraryDrag.source = url
+                    if !isDragged { isDragged = true }
+                default:
+                    if isDragged { withAnimation(Motion.animation(Motion.standard, reduceMotion: reduceMotion)) { isDragged = false } }
                 }
-                .frame(width: width, height: width)
-                .contentShape(.dragPreview, .rect(cornerRadius: Radius.tile))
-                // Previews render outside this view's environment and its window, where
-                // `.accentColor` is the system's blue: so the asset by name.
-                .tint(Color("AccentColor"))
-                .environment(settings)
             }
+        } else {
+            content
+        }
+    }
+}
+
+/// A card's picture at the card's own size: what its menu shows and a drag carries.
+private struct LiftedCard: View {
+    let item: LibraryItem
+    let width: CGFloat
+    let settings: ViewerSettings
+
+    var body: some View {
+        Group {
+            if item.isFolder {
+                FolderTile()
+            } else {
+                ModelThumbnail(url: item.url, size: item.size, modified: item.modified, isDownloaded: item.isDownloaded)
+            }
+        }
+        .frame(width: width, height: width)
+        .contentShape([.contextMenuPreview, .dragPreview], .rect(cornerRadius: Radius.tile))
+        // Previews render outside this view's environment and its window, where
+        // `.accentColor` is the system's blue: so the asset by name.
+        .tint(Color("AccentColor"))
+        .environment(settings)
     }
 }
 

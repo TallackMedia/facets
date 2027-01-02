@@ -110,7 +110,7 @@ struct FolderView: View {
                 !isBrowsing && acceptDrop(providers, into: folder)
             }
             .tracksLocalDrag($localDrag)
-            .movesLocalDrops()
+            .movesLocalDrops(to: folder, root: library.root)
             // A card dragged from this page can't drop on it: outline the page only for
             // files from elsewhere.
             .overlay { PageDropOutline(isTargeted: dropTargeted && dropFolder == nil && !parentTargeted && !localDrag, edge: pickerEdge) }
@@ -221,7 +221,7 @@ struct FolderView: View {
                         .buttonStyle(.plain)
                         .zoomSource(id: item.url, in: zoom)
                         .libraryDraggable(item)
-                        .modifier(CardMenu(item: item, actions: actions(for: item)))
+                        .libraryCardMenu(item) { actions(for: item) }
                         #endif
                     }
                 }
@@ -532,7 +532,7 @@ struct FolderView: View {
                 .onDrop(of: Self.dropTypes, isTargeted: $parentTargeted) { providers in
                     acceptDrop(providers, into: parent)
                 }
-                .movesLocalDrops()
+                .movesLocalDrops(to: parent, root: library.root)
                 // Where the library's tips float: above the tab bar, off an active fold.
                 .padding(.bottom, Spacing.md)
                 .clearOfFold()
@@ -551,7 +551,7 @@ struct FolderView: View {
             })) { providers in
                 acceptDrop(providers, into: item.url)
             }
-            .movesLocalDrops()
+            .movesLocalDrops(to: item.url, root: library.root)
         } else {
             view
         }
@@ -988,26 +988,3 @@ private extension View {
         onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(PageDropOutline.page)).maxY } action: { edge.bottom = $0 }
     }
 }
-
-#if os(iOS)
-/// A grid card's long-press menu. A model shows its picture above the menu; a folder
-/// keeps the system's lifted card, since an empty custom preview is a large blank one.
-private struct CardMenu<Actions: View>: ViewModifier {
-    let item: LibraryItem
-    let actions: Actions
-    @Environment(ViewerSettings.self) private var settings
-
-    func body(content: Content) -> some View {
-        if item.isFolder {
-            content.contextMenu { actions }
-        } else {
-            content.contextMenu { actions } preview: {
-                ModelThumbnail(url: item.url, size: item.size, modified: item.modified, cornerRadius: 0, isDownloaded: item.isDownloaded)
-                    .frame(width: Size.contextPreview, height: Size.contextPreview)
-                    // Previews render outside this view's environment.
-                    .environment(settings)
-            }
-        }
-    }
-}
-#endif

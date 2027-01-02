@@ -199,6 +199,23 @@ enum RepoSources {
         #expect(text.contains(".toolbarBackgroundVisibility(.visible, for: .windowToolbar)"))
     }
 
+    /// A Mac Settings tab and the window's title while it shows say the same.
+    @Test func macSettingsTabsMatchTheirTitles() throws {
+        let window = try String(contentsOf: RepoSources.root.appending(path: "Facets/App/FacetsApp.swift"), encoding: .utf8)
+        let tabs = window.matches(of: /Tab\("(?<title>[^"]+)", systemImage: [^{]*\{ (?<view>\w+)\(\) \}/)
+        #expect(tabs.count >= 4)
+        for tab in tabs {
+            let screen = try #require(RepoSources.files.first { $0.text.contains("struct \(tab.view): View") }?.text)
+            #expect(screen.contains(".navigationTitle(\"\(tab.title)\")"), "\(tab.view) isn't titled \(tab.title)")
+        }
+    }
+
+    /// A long-press menu without its own picture jumps to the corner as a drag leaves it.
+    @Test func gridCardMenusCarryTheCardsPicture() throws {
+        let text = try String(contentsOf: RepoSources.root.appending(path: "Facets/Library/FolderView.swift"), encoding: .utf8)
+        #expect(text.contains(/\.libraryDraggable\(item\)\s*\.libraryCardMenu\(item\)/))
+    }
+
     /// The text from a `.sheet(` or `.popover(` to the end of its content closure.
     static func presentedContent(in text: String) -> [(line: Int, text: Substring)] {
         var found: [(line: Int, text: Substring)] = []

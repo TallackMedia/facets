@@ -5,12 +5,12 @@ import QuickLookThumbnailing
 import UIKit
 
 /// Quick Look for STL, 3MF and OBJ: long-press a model in Files, or tap one in Mail or
-/// Messages, and it turns in 3D right there.
+/// Messages, and it turns in 3D right there, on Quick Look's own background: it shrinks
+/// the preview to leave room for its bars, and a stage of ours ended in a hard edge there.
 final class PreviewViewController: UIViewController, QLPreviewingController {
     private let canvas = ModelCanvasView()
     /// The file's thumbnail, the picture the system's zoom ends on, until the model is in.
     private let thumbnail = UIImageView()
-    private let backdrop = CAGradientLayer()
     private let plateBar = PlateBar()
     private let tooLarge = TooLargeView()
 
@@ -20,7 +20,6 @@ final class PreviewViewController: UIViewController, QLPreviewingController {
         canvas.fill = ModelSnapshotter.fill
         canvas.recenters = true
         canvas.words = .localized
-        view.layer.insertSublayer(backdrop, at: 0)
         canvas.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(canvas)
         // Quick Look first shows the preview full screen under its bars, then, once it's
@@ -64,17 +63,8 @@ final class PreviewViewController: UIViewController, QLPreviewingController {
         }
     }
 
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        backdrop.frame = view.bounds
-    }
-
     private func updateColors() {
-        let dark = traitCollection.userInterfaceStyle == .dark
-        // The app's Stage, Pure Black included, so Quick Look and the viewer match.
-        let stage = Palette.stage(pureBlack: SharedSettings.pureBlack)
-        backdrop.colors = [stage.top, stage.floor].map { $0.resolvedColor(with: traitCollection).cgColor }
-        canvas.renderAppearance.gridColor = RenderAppearance.gridColor(dark: dark)
+        canvas.renderAppearance.gridColor = RenderAppearance.gridColor(dark: traitCollection.userInterfaceStyle == .dark)
     }
 
     func preparePreviewOfFile(at url: URL) async throws {
@@ -472,7 +462,7 @@ enum PreviewContent {
         let (format, fits) = QuickLookLimits.check(url, for: .preview)
         var tooLarge = !fits
         #if DEBUG
-        tooLarge = tooLarge || SharedSettings.forceTooLarge
+        tooLarge = tooLarge || forceTooLarge
         #endif
         if !tooLarge {
             do {
@@ -496,3 +486,12 @@ private final class FirstAnswer<Value: Sendable>: @unchecked Sendable {
         waiting?.resume(returning: value)
     }
 }
+
+#if DEBUG
+/// Shows the too-large fallback whatever the file, for the Simulator, which sets no memory
+/// limit. Set from the shell (`defaults write` in the App Group's container).
+private var forceTooLarge: Bool {
+    guard let group = Bundle.main.object(forInfoDictionaryKey: "FacetsAppGroup") as? String, !group.isEmpty else { return false }
+    return UserDefaults(suiteName: group)?.bool(forKey: "debug.forceTooLarge") ?? false
+}
+#endif

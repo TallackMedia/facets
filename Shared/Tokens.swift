@@ -79,8 +79,6 @@ enum Size {
     static let inspectorMin: CGFloat = 320
     static let inspectorIdeal: CGFloat = 360
     static let inspectorMax: CGFloat = 440
-    /// A library card's context-menu preview.
-    static let contextPreview: CGFloat = 300
     /// Colour swatches: the presets in Settings, and a filament or object beside its name.
     static let swatch: CGFloat = 36
     static let swatchSmall: CGFloat = 18
