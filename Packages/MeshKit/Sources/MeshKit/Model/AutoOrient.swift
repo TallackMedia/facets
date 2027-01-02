@@ -113,13 +113,20 @@ public enum AutoOrient {
         return kept
     }
 
+    /// A value rounded to a whole number for grouping. Int32(_:) stops the app on NaN or
+    /// anything past its range; this gives 0, or the nearest end.
+    static func gridIndex(_ value: Float, _ rule: FloatingPointRoundingRule = .toNearestOrAwayFromZero) -> Int32 {
+        guard !value.isNaN else { return 0 }
+        return Int32(min(max(value, -2e9), 2e9).rounded(rule))
+    }
+
     /// Facing directions with the most area behind them: normals grouped to 0.001
     /// (as Orient.cpp quantizes), each group keeping its largest face's exact normal.
     static func biggestDirections(_ count: Int, of faces: [(normal: SIMD3<Float>, area: Float)]) -> [SIMD3<Float>] {
         struct Key: Hashable { let x: Int32, y: Int32, z: Int32 }
         var groups: [Key: (total: Float, largest: Float, normal: SIMD3<Float>)] = [:]
         for face in faces where face.area > 0 {
-            let key = Key(x: Int32((face.normal.x * 1000).rounded(.down)), y: Int32((face.normal.y * 1000).rounded(.down)), z: Int32((face.normal.z * 1000).rounded(.down)))
+            let key = Key(x: gridIndex(face.normal.x * 1000, .down), y: gridIndex(face.normal.y * 1000, .down), z: gridIndex(face.normal.z * 1000, .down))
             var group = groups[key] ?? (0, 0, face.normal)
             group.total += face.area
             if face.area > group.largest { group.largest = face.area; group.normal = face.normal }
@@ -321,7 +328,7 @@ struct ConvexHull {
         var seen = Set<Cell>()
         return points.filter { p in
             guard p.x.isFinite, p.y.isFinite, p.z.isFinite else { return false }
-            return seen.insert(Cell(x: Int32(clamping: Int((p.x / grid).rounded())), y: Int32(clamping: Int((p.y / grid).rounded())), z: Int32(clamping: Int((p.z / grid).rounded())))).inserted
+            return seen.insert(Cell(x: AutoOrient.gridIndex(p.x / grid), y: AutoOrient.gridIndex(p.y / grid), z: AutoOrient.gridIndex(p.z / grid))).inserted
         }
     }
 

@@ -19,6 +19,8 @@ import UniformTypeIdentifiers
 /// another device drew.
 actor ThumbnailStore {
     static let shared = ThumbnailStore()
+    /// The picture sizes kept, largest first (`ModelThumbnail.pixelSize` picks one).
+    static let sizes = [512, 256, 128]
 
     // NSCache is thread-safe; read without hopping onto the actor.
     nonisolated(unsafe) private let memory = NSCache<NSString, PlatformImage>()
@@ -213,6 +215,18 @@ actor ThumbnailStore {
         }
     }
 
+    nonisolated private static func sharedSizes(for pixelSize: Int) -> [Int] {
+        [pixelSize] + [512, 256, 128].filter { $0 > pixelSize } + [512, 256, 128].filter { $0 < pixelSize }
+    }
+
+    /// A shared picture already in memory, for a view that's drawn once, such as the
+    /// picture a drag carries.
+    nonisolated func cachedShared(for url: URL, modified: Date?, pixelSize: Int, look: Look) -> PlatformImage? {
+        Self.sharedSizes(for: pixelSize).lazy.compactMap { size in
+            self.cached("shared-\(Self.sharedKey(for: url, modified: modified, pixelSize: size, look: look))")
+        }.first
+    }
+
     /// The picture another device drew for a model that isn't downloaded here. The
     /// thumbnail itself may still be in the cloud; reading it coordinated fetches it,
     /// and it's small.
@@ -220,8 +234,7 @@ actor ThumbnailStore {
     /// Off the actor, like ensureLocal: a read that waits on iCloud holds up nothing else.
     @concurrent nonisolated func sharedThumbnail(for url: URL, modified: Date?, pixelSize: Int, look: Look) async -> PlatformImage? {
         guard let shared = sharedDirectory else { return nil }
-        let sizes = [pixelSize] + [512, 256, 128].filter { $0 > pixelSize } + [512, 256, 128].filter { $0 < pixelSize }
-        for size in sizes {
+        for size in Self.sharedSizes(for: pixelSize) {
             let key = Self.sharedKey(for: url, modified: modified, pixelSize: size, look: look)
             if let image = memory.object(forKey: "shared-\(key)" as NSString) { return image }
             let file = shared.appending(path: "\(key).png")

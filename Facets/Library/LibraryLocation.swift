@@ -54,6 +54,13 @@ enum LibraryLocation {
         return !includingDeleted && relative.hasPrefix(".recently-deleted/") ? nil : relative
     }
 
+    /// Where a path below the library folder is now, after `old` (it, or a folder it's
+    /// in) became `new`; nil if that didn't move it.
+    static func path(_ path: String, after old: String, became new: String) -> String? {
+        if path == old { return new }
+        return path.hasPrefix(old + "/") ? new + path.dropFirst(old.count) : nil
+    }
+
     /// In the library (and, unless `includingDeleted`, not in its Recently Deleted).
     static func contains(_ url: URL, in root: URL = current, includingDeleted: Bool = false) -> Bool {
         relativePath(of: url, in: root, includingDeleted: includingDeleted) != nil
@@ -70,19 +77,21 @@ enum LibraryLocation {
 
     /// Moves what's in the device folder into iCloud Drive, once iCloud is there:
     /// models saved before iCloud was on, or before this version. The Inbox stays
-    /// (iOS owns it). Names that clash get a number, as imports do.
-    static func moveDeviceFiles(into cloud: URL) async -> Int {
+    /// (iOS owns it). Names that clash get a number, as imports do. Returns each
+    /// moved item's old name and its new one.
+    static func moveDeviceFiles(from device: URL = deviceRoot, into cloud: URL, move: @Sendable @escaping (URL, URL) throws -> Void = {
+        try FileManager.default.setUbiquitous(true, itemAt: $0, destinationURL: $1)
+    }) async -> [String: String] {
         await Task.detached(priority: .utility) {
-            let fileManager = FileManager.default
-            guard let items = try? fileManager.contentsOfDirectory(at: deviceRoot, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else { return 0 }
-            var moved = 0
+            guard let items = try? FileManager.default.contentsOfDirectory(at: device, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else { return [:] }
+            var moved: [String: String] = [:]
             for item in items where item.lastPathComponent != "Inbox" {
                 // Counts iCloud placeholders as taken too, so a clash with a file not
                 // downloaded here doesn't fail the move.
                 let destination = FileLibrary.uniqueURL(for: item.lastPathComponent, in: cloud)
                 do {
-                    try fileManager.setUbiquitous(true, itemAt: item, destinationURL: destination)
-                    moved += 1
+                    try move(item, destination)
+                    moved[item.lastPathComponent] = destination.lastPathComponent
                 } catch {
                     Logger(subsystem: "Facets", category: "library").error("Couldn't move \(item.lastPathComponent, privacy: .public) to iCloud Drive: \(error as NSError, privacy: .public)")
                 }

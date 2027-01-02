@@ -33,6 +33,7 @@ struct LocationTab: View {
                             locations.remove(location)
                         }
                     }
+                    .background(Color.groupedBackground)
                     .navigationTitle(location.name)
                 }
             }

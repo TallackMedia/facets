@@ -44,6 +44,22 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
         case face
     }
 
+    /// What VoiceOver says for the canvas. English here; the app and Quick Look pass their
+    /// own language's (`CanvasWords.localized`).
+    public var words = CanvasWords() {
+        didSet {
+            guard words != oldValue else { return }
+            installAccessibilityActions()
+            updateAccessibilityHint()
+        }
+    }
+
+    private func updateAccessibilityHint() {
+        #if canImport(UIKit)
+        accessibilityHint = tool == .none ? nil : words.touchHint
+        #endif
+    }
+
     public var tool: Tool = .none {
         didSet {
             guard tool != oldValue else { return }
@@ -51,14 +67,17 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
             // A tool that needs taps on the model lets VoiceOver users touch it
             // directly; otherwise swipes keep reaching the camera actions.
             accessibilityTraits = tool == .none ? [.image] : [.image, .allowsDirectInteraction]
-            accessibilityHint = tool == .none ? nil : "Touch the model directly to pick a point."
             #endif
+            updateAccessibilityHint()
         }
     }
 
     /// A tap landed on the model while a tool is active. For `.measure` the point is
     /// snapped to a corner within reach of the finger.
     public var onSurfaceTap: ((SurfaceHit, SIMD3<Float>) -> Void)?
+
+    /// A tap missed the model (or hit only a part cut away) while a tool is active.
+    public var onSurfaceMiss: (() -> Void)?
 
     /// Points drawn over the model (world space): a dot each, and a line between each
     /// pair in turn. Used for measuring.
@@ -77,7 +96,13 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
     /// How much of the view a framed model spans. The viewer leaves room round it for
     /// its controls; Quick Look uses the thumbnail's (`ModelSnapshotter.fill`), so the
     /// model takes over from the picture the system zooms up at the same size.
-    public var fill: Float = 0.72
+    public var fill: Float = ModelCanvasView.defaultFill
+    /// The viewer's: room round the model for its controls.
+    public static let defaultFill: Float = 0.72
+    /// Whether framing centres the model's outline on screen, as thumbnails do (Quick
+    /// Look, taking over from the system's picture), at their size and perspective. The
+    /// viewer keeps the camera's target.
+    public var recenters = false
 
     public var bottomObscured: CGFloat = 0 {
         didSet { if bottomObscured != oldValue { obscuredChanged() } }
@@ -87,9 +112,31 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
     public var trailingObscured: CGFloat = 0 {
         didSet { if trailingObscured != oldValue { obscuredChanged() } }
     }
-    private var obscuredTarget: SIMD2<Float> { SIMD2(Float(trailingObscured), Float(bottomObscured)) }
+    /// The same from the top: a chip that would otherwise lie over the model.
+    public var topObscured: CGFloat = 0 {
+        didSet { if topObscured != oldValue { obscuredChanged() } }
+    }
+    private var obscuredTarget: SIMD3<Float> { SIMD3(Float(trailingObscured), Float(bottomObscured), Float(topObscured)) }
+
+    /// Where a view `size` points big draws the model with these parts covered: its scale
+    /// and its centre's distance from the view's. For a picture standing in for the model.
+    public static func framing(in size: CGSize, trailing: CGFloat, bottom: CGFloat, top: CGFloat) -> (scale: CGFloat, offset: CGSize) {
+        let (scale, offset) = SceneRenderer.framing(obscured: SIMD3(Float(trailing), Float(bottom), Float(top)))
+        return (CGFloat(scale), CGSize(width: CGFloat(offset.x) * size.width / 2, height: -CGFloat(offset.y) * size.height / 2))
+    }
+
+    /// The `topObscured` that puts a framed model's top, however tall, just below `edge`:
+    /// fractions of the height, `edge` from the top, with `bottom` covered too. 0 when the
+    /// room `defaultFill` leaves is enough.
+    public static func topObscured(below edge: CGFloat, bottom: CGFloat) -> CGFloat {
+        let fill = CGFloat(defaultFill)
+        // `SceneRenderer.framing` solved for the top of a model that spans `fill`. Never
+        // more than half of what's left, or the model would be a speck.
+        let top = (edge - (1 - fill) / 2 + bottom * (0.85 - fill) / 2) / ((1 + fill) / 2)
+        return min(max(top, 0), (1 - bottom) / 2)
+    }
     /// Where the picture is now on its way to `obscuredTarget`.
-    private var shift = SIMD2<Float>.zero
+    private var shift = SIMD3<Float>.zero
 
     private func obscuredChanged() {
         if Self.reduceMotion || window == nil {
@@ -186,7 +233,7 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
     public func frameModel(animated: Bool) -> Bool {
         guard let renderer, bounds.width > 0, bounds.height > 0 else { needsFit = true; return true }
         var next = camera
-        next.fitTightly(renderer.visibleParts, aspect: aspect, fill: fill, recenter: false, including: bedCorners)
+        next.fitTightly(renderer.visibleParts, aspect: aspect, fill: fill, recenter: recenters, including: bedCorners)
         needsFit = false
         framedSize = bounds.size
         let settled = animation == nil && pulse == nil
@@ -207,7 +254,7 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
         guard let renderer else { return }
         var next = camera
         next.apply(preset)
-        next.fitTightly(renderer.visibleParts, aspect: aspect, fill: fill, recenter: false, including: bedCorners)
+        next.fitTightly(renderer.visibleParts, aspect: aspect, fill: fill, recenter: recenters, including: bedCorners)
         move(to: next, animated: animated)
     }
 
@@ -305,14 +352,14 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
     private func installAccessibilityActions() {
         let step = Float.pi / 6
         let actions: [(String, @MainActor (ModelCanvasView) -> Void)] = [
-            ("Turn left", { $0.nudge(yaw: step, pitch: 0) }),
-            ("Turn right", { $0.nudge(yaw: -step, pitch: 0) }),
-            ("Tilt up", { $0.nudge(yaw: 0, pitch: step / 2) }),
-            ("Tilt down", { $0.nudge(yaw: 0, pitch: -step / 2) }),
-            ("Front view", { $0.show(.front) }),
-            ("Top view", { $0.show(.top) }),
-            ("Isometric view", { $0.show(.isometric) }),
-            ("Fit to screen", { $0.frameModel(animated: true) }),
+            (words.turnLeft, { $0.nudge(yaw: step, pitch: 0) }),
+            (words.turnRight, { $0.nudge(yaw: -step, pitch: 0) }),
+            (words.tiltUp, { $0.nudge(yaw: 0, pitch: step / 2) }),
+            (words.tiltDown, { $0.nudge(yaw: 0, pitch: -step / 2) }),
+            (words.front, { $0.show(.front) }),
+            (words.top, { $0.show(.top) }),
+            (words.isometric, { $0.show(.isometric) }),
+            (words.fit, { $0.frameModel(animated: true) }),
         ]
         #if canImport(UIKit)
         accessibilityCustomActions = actions.map { name, perform in
@@ -370,11 +417,13 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
         let base = pulse?.base ?? animation?.to ?? camera
         var before = base, after = base
         let parts = renderer.visibleParts, corners = bedCorners
-        before.fitTightly(parts, aspect: Float(old.width / old.height), fill: fill, recenter: false, including: corners)
-        after.fitTightly(parts, aspect: aspect, fill: fill, recenter: false, including: corners)
+        before.fitTightly(parts, aspect: Float(old.width / old.height), fill: fill, recenter: recenters, including: corners)
+        after.fitTightly(parts, aspect: aspect, fill: fill, recenter: recenters, including: corners)
         guard before.distance > 0, after.distance > 0 else { return }
         var next = base
         next.distance = base.distance * after.distance / before.distance
+        next.target += after.target - before.target
+        next.fieldOfView = after.fieldOfView
         #if canImport(AppKit) && !canImport(UIKit)
         let animated = !inLiveResize
         #else
@@ -382,7 +431,10 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
         #endif
         // The first frame at the new shape would draw the old zoom at the new height
         // (turned to landscape, a much smaller model); glide from the same size on screen.
-        if animated { camera.distance *= Float(bounds.height / old.height) }
+        if animated {
+            camera.distance *= Float(bounds.height / old.height) * tan(camera.fieldOfView / 2) / tan(next.fieldOfView / 2)
+            camera.fieldOfView = next.fieldOfView
+        }
         move(to: next, animated: animated)
     }
 
@@ -440,7 +492,10 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
     /// Where a world point lands on screen, in points from the top left; nil behind
     /// the camera.
     public func screenPoint(of world: SIMD3<Float>) -> CGPoint? {
-        guard let viewProjection else { return nil }
+        viewProjection.flatMap { screenPoint(of: world, in: $0) }
+    }
+
+    private func screenPoint(of world: SIMD3<Float>, in viewProjection: simd_float4x4) -> CGPoint? {
         let clip = viewProjection * SIMD4(world, 1)
         guard clip.w > 0 else { return nil }
         let ndc = SIMD2(clip.x, clip.y) / clip.w
@@ -448,8 +503,7 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
     }
 
     /// The ray from the eye through a point on screen.
-    private func ray(through point: CGPoint) -> (origin: SIMD3<Float>, direction: SIMD3<Float>)? {
-        guard let viewProjection else { return nil }
+    private func ray(through point: CGPoint, in viewProjection: simd_float4x4) -> (origin: SIMD3<Float>, direction: SIMD3<Float>)? {
         let inverse = viewProjection.inverse
         let x = Float(point.x / bounds.width) * 2 - 1
         let y = 1 - Float(point.y / bounds.height) * 2
@@ -466,9 +520,28 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
     /// What's under a point on screen; respects the cross-section, so a cut-away top
     /// can't be picked. Runs off the main thread: a big mesh is millions of triangles.
     public func surface(at point: CGPoint) async -> SurfaceHit? {
-        guard let renderer, let model = renderer.model, let ray = ray(through: point) else { return nil }
-        let appearance = renderer.appearance
-        let step = max(renderer.focusBounds.radius * 1e-5, 1e-4)
+        guard let sight = sight(at: point) else { return nil }
+        return await surface(along: sight)
+    }
+
+    /// A tap as it was made: a pick can wait behind another, and the view may turn first.
+    private struct Sight {
+        let location: CGPoint
+        let viewProjection: simd_float4x4
+        let ray: (origin: SIMD3<Float>, direction: SIMD3<Float>)
+        let model: Model3D
+        let appearance: RenderAppearance
+        let step: Float
+    }
+
+    private func sight(at point: CGPoint) -> Sight? {
+        guard let renderer, let model = renderer.model, let viewProjection, let ray = ray(through: point, in: viewProjection) else { return nil }
+        return Sight(location: point, viewProjection: viewProjection, ray: ray, model: model, appearance: renderer.appearance,
+                     step: max(renderer.focusBounds.radius * 1e-5, 1e-4))
+    }
+
+    private func surface(along sight: Sight) async -> SurfaceHit? {
+        let (model, ray, appearance, step) = (sight.model, sight.ray, sight.appearance, sight.step)
         let work = Task.detached(priority: .userInitiated) { () -> SurfaceHit? in
             guard let cut = appearance.sectionHeight else {
                 return model.hit(origin: ray.origin, direction: ray.direction, plateID: appearance.plateID, hidden: appearance.hiddenObjects)
@@ -482,25 +555,34 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
             }
             return nil
         }
-        // Cancelling the caller (a newer tap) stops the scan too.
-        return await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+        return await work.value
     }
 
     /// A tap or click at a point: picks a surface for the open tool.
     private func tapped(at location: CGPoint) {
         guard tool != .none else { return }
         let modelID = renderer?.model?.id
-        pickTask?.cancel()
+        let sight = sight(at: location)
+        // Each tap waits for the one before: a quick second point used to cancel the first (22 Nov).
+        let previous = pickTask
         pickTask = Task { @MainActor in
-            guard let hit = await surface(at: location), !Task.isCancelled, renderer?.model?.id == modelID else { return }
-            pick(hit, near: location)
+            await previous?.value
+            var hit: SurfaceHit?
+            if let sight { hit = await surface(along: sight) }
+            guard renderer?.model?.id == modelID, tool != .none else { return }
+            if let hit, let sight {
+                pick(hit, from: sight)
+            } else {
+                showMiss(at: location)
+                onSurfaceMiss?()
+            }
         }
     }
 
-    /// The tap being resolved; a newer one replaces it.
+    /// The latest tap being resolved, after any before it.
     private var pickTask: Task<Void, Never>?
 
-    private func pick(_ hit: SurfaceHit, near location: CGPoint) {
+    private func pick(_ hit: SurfaceHit, from sight: Sight) {
         guard tool != .none else { return }
         var point = hit.point
         if tool == .measure {
@@ -511,8 +593,8 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
             var best: CGFloat = 10
             #endif
             for corner in hit.corners {
-                guard let screen = screenPoint(of: corner) else { continue }
-                let d = hypot(screen.x - location.x, screen.y - location.y)
+                guard let screen = screenPoint(of: corner, in: sight.viewProjection) else { continue }
+                let d = hypot(screen.x - sight.location.x, screen.y - sight.location.y)
                 if d < best {
                     best = d
                     point = corner
@@ -520,6 +602,46 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
             }
         }
         onSurfaceTap?(hit, point)
+    }
+
+    /// A ring where a tap missed, in the markers' ink and halo: it opens out and fades,
+    /// or only fades with Reduce Motion on.
+    private func showMiss(at location: CGPoint) {
+        #if canImport(UIKit)
+        let host = layer
+        #else
+        guard let host = layer else { return }
+        #endif
+        let ring = CALayer()
+        ring.position = location
+        ring.opacity = 0
+        for (color, width) in [(markerHalo.strokeColor, markerHalo.lineWidth), (markerDots.strokeColor, markerDots.lineWidth)] {
+            let circle = CAShapeLayer()
+            circle.path = CGPath(ellipseIn: CGRect(x: -16, y: -16, width: 32, height: 32), transform: nil)
+            circle.fillColor = nil
+            circle.strokeColor = color
+            circle.lineWidth = width
+            ring.addSublayer(circle)
+        }
+        host.addSublayer(ring)
+
+        let fade = CAKeyframeAnimation(keyPath: "opacity")
+        fade.values = [0, 1, 1, 0]
+        fade.keyTimes = [0, 0.1, 0.5, 1]
+        let animation = CAAnimationGroup()
+        animation.animations = [fade]
+        if !Self.reduceMotion {
+            let open = CABasicAnimation(keyPath: "transform.scale")
+            open.fromValue = 0.4
+            open.toValue = 1
+            open.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            animation.animations?.append(open)
+        }
+        animation.duration = 0.9
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { ring.removeFromSuperlayer() }
+        ring.add(animation, forKey: "miss")
+        CATransaction.commit()
     }
 
     private func installMarkerLayers() {
@@ -576,10 +698,6 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
         markerHalo.frame = bounds
         markerLine.frame = bounds
         markerDots.frame = bounds
-        #if !canImport(UIKit)
-        // The view is flipped; its sublayers aren't unless told.
-        for marker in [markerHalo, markerLine, markerDots] { marker.isGeometryFlipped = true }
-        #endif
         let screen = markers.map { screenPoint(of: $0) }
         let line = CGMutablePath()
         var index = 0
@@ -783,6 +901,9 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
     private var dragStart: CGPoint?
     private var dragMoved = false
     private var panning = false
+    /// How far the pointer may wander during a click: a trackpad or mouse click often
+    /// moves a point or two, which turned the model and dropped the pick (22 Nov).
+    static let clickSlop: CGFloat = 4
 
     public override var acceptsFirstResponder: Bool { true }
     public override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -791,26 +912,26 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
         convert(event.locationInWindow, from: nil)
     }
 
-    /// A click waits out the double-click interval before it picks, so a double
-    /// click (fit) doesn't also drop a measuring point.
-    private var pendingClick: Task<Void, Never>?
-
     public override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
-        pendingClick?.cancel()
-        pendingClick = nil
         interrupt()
         dragStart = location(of: event)
         dragMoved = false
         panning = event.modifierFlags.contains(.option)
-        if event.clickCount == 2 {
+        // With a tool open every click is the tool's, picked at once; double-click
+        // fits only without one (owner's choice, 22 Nov: waiting made clicks feel dead).
+        if event.clickCount == 2, tool == .none {
             frameModel(animated: true)
             dragStart = nil
         }
     }
 
     public override func mouseDragged(with event: NSEvent) {
-        guard dragStart != nil else { return }
+        guard let dragStart else { return }
+        if !dragMoved {
+            let at = location(of: event)
+            guard hypot(at.x - dragStart.x, at.y - dragStart.y) > Self.clickSlop else { return }
+        }
         dragMoved = true
         if panning {
             panCamera(by: CGPoint(x: event.deltaX, y: event.deltaY))
@@ -823,13 +944,8 @@ public final class ModelCanvasView: MTKView, MTKViewDelegate {
 
     public override func mouseUp(with event: NSEvent) {
         defer { dragStart = nil }
-        guard dragStart != nil, !dragMoved, event.clickCount == 1 else { return }
-        let point = location(of: event)
-        pendingClick = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
-            guard !Task.isCancelled else { return }
-            self?.tapped(at: point)
-        }
+        guard dragStart != nil, !dragMoved else { return }
+        tapped(at: location(of: event))
     }
 
     public override func rightMouseDown(with event: NSEvent) {
@@ -926,19 +1042,25 @@ public struct ModelCanvas {
     let onInteraction: (() -> Void)?
     let bottomObscured: CGFloat
     let trailingObscured: CGFloat
+    let topObscured: CGFloat
+    let words: CanvasWords
     let tool: ModelCanvasView.Tool
     let markers: [SIMD3<Float>]
     let onSurfaceTap: ((SurfaceHit, SIMD3<Float>) -> Void)?
+    let onSurfaceMiss: (() -> Void)?
 
-    public init(model: Model3D?, appearance: RenderAppearance, controller: ModelCanvasController? = nil, bottomObscured: CGFloat = 0, trailingObscured: CGFloat = 0, tool: ModelCanvasView.Tool = .none, markers: [SIMD3<Float>] = [], onSurfaceTap: ((SurfaceHit, SIMD3<Float>) -> Void)? = nil, onInteraction: (() -> Void)? = nil) {
+    public init(model: Model3D?, appearance: RenderAppearance, controller: ModelCanvasController? = nil, bottomObscured: CGFloat = 0, trailingObscured: CGFloat = 0, topObscured: CGFloat = 0, words: CanvasWords, tool: ModelCanvasView.Tool = .none, markers: [SIMD3<Float>] = [], onSurfaceTap: ((SurfaceHit, SIMD3<Float>) -> Void)? = nil, onSurfaceMiss: (() -> Void)? = nil, onInteraction: (() -> Void)? = nil) {
         self.model = model
         self.appearance = appearance
         self.controller = controller
         self.bottomObscured = bottomObscured
         self.trailingObscured = trailingObscured
+        self.topObscured = topObscured
+        self.words = words
         self.tool = tool
         self.markers = markers
         self.onSurfaceTap = onSurfaceTap
+        self.onSurfaceMiss = onSurfaceMiss
         self.onInteraction = onInteraction
     }
 
@@ -979,9 +1101,12 @@ public struct ModelCanvas {
         view.onInteraction = onInteraction
         view.bottomObscured = bottomObscured
         view.trailingObscured = trailingObscured
+        view.topObscured = topObscured
+        view.words = words
         view.tool = tool
         view.markers = markers
         view.onSurfaceTap = onSurfaceTap
+        view.onSurfaceMiss = onSurfaceMiss
     }
 }
 

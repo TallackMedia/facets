@@ -71,6 +71,15 @@ enum RepoSources {
         return found
     }
 
+    /// A page that can be empty sets its own background: iOS drops an empty List's, so it's
+    /// white beside the grey pages (an empty folder, 31 Dec; Search and Recents, 1 Jan).
+    @Test func emptyPagesHaveTheGroupedBackground() {
+        let pages = RepoSources.files.filter { ($0.path.hasPrefix("Facets/Library/") || $0.path.hasPrefix("Facets/Settings/")) && $0.text.contains("ContentUnavailableView") }
+        #expect(pages.count >= 5)
+        let bare = pages.filter { !$0.text.contains(".background(Color.groupedBackground)") && !$0.text.contains(".groupedPage()") }.map(\.path)
+        #expect(bare.isEmpty, "add .groupedPage() to the list: \(bare)")
+    }
+
     /// The rules must actually read the code.
     @Test func sourcesWereFound() {
         #expect(RepoSources.files.count > 50)
@@ -156,10 +165,98 @@ enum RepoSources {
         #expect(found.isEmpty, "use .dropHighlight(_:cornerRadius:inset:) (ModelTypes.swift): \(found)")
     }
 
+    /// A Shortcut or Siri can start Facets with no window: a lookup made before the
+    /// library is in its place misses every model kept in iCloud.
+    @Test func shortcutsWaitForTheLibrary() throws {
+        let text = try String(contentsOf: RepoSources.root.appending(path: "Facets/App/SystemIntegration.swift"), encoding: .utf8)
+        let entries = text.matches(of: /func (entities|suggestedEntities|perform)\([^\n]*\{\n(?<first>[^\n]*)/)
+        #expect(entries.count >= 5)
+        for entry in entries { #expect(entry.first.contains("await FileLibrary.shared.settle()"), "\(entry.0)") }
+    }
+
     /// A library drag is set up once, so the Mac's selection drag and iOS's file drag can't drift.
     @Test func dragSourcesComeFromLibraryDraggable() {
         let found = Self.violations(except: ["ModelTypes.swift"]) { Self.matches(#"\.(draggable|onDrag|dragContainer)\("#, $0.text) }
-        #expect(found.isEmpty, "use .libraryDraggable(_:) and .libraryDragContainer(selection:) (ModelTypes.swift): \(found)")
+        #expect(found.isEmpty, "use .libraryCardActions(_:menu:) on iOS, .libraryDraggable(_:) and .libraryDragContainer(selection:) on the Mac (ModelTypes.swift): \(found)")
+    }
+
+    /// A selected card's outline is drawn outside the card, where the Mac's drag picture
+    /// stops: the drag takes in that much more.
+    @Test func macDragPictureTakesInTheSelection() throws {
+        let text = try String(contentsOf: RepoSources.root.appending(path: "Facets/UI/ModelTypes.swift"), encoding: .utf8)
+        #expect(text.contains(/padding\(Size\.dragPictureRoom\)\s*\.draggable\(containerItemID: item\.url\)\s*\.padding\(-Size\.dragPictureRoom\)/))
+        #expect(Size.dragPictureRoom >= Stroke.outline && Size.dragPictureRoom >= Spacing.xs)
+    }
+
+    /// Left to the system, the Mac Settings bar fades in and out under the pointer.
+    @Test func macSettingsBarKeepsItsBackground() throws {
+        let text = try String(contentsOf: RepoSources.root.appending(path: "Facets/App/FacetsApp.swift"), encoding: .utf8)
+        #expect(text.contains(".toolbarBackgroundVisibility(.visible, for: .windowToolbar)"))
+    }
+
+    /// A Mac Settings tab and the window's title while it shows say the same.
+    @Test func macSettingsTabsMatchTheirTitles() throws {
+        let window = try String(contentsOf: RepoSources.root.appending(path: "Facets/App/FacetsApp.swift"), encoding: .utf8)
+        let tabs = window.matches(of: /Tab\("(?<title>[^"]+)", systemImage: [^{]*\{ (?<view>\w+)\(\) \}/)
+        #expect(tabs.count >= 4)
+        for tab in tabs {
+            let screen = try #require(RepoSources.files.first { $0.text.contains("struct \(tab.view): View") }?.text)
+            #expect(screen.contains(".navigationTitle(\"\(tab.title)\")"), "\(tab.view) isn't titled \(tab.title)")
+        }
+    }
+
+    /// A long-press menu without its own picture jumps to the corner as a drag leaves it,
+    /// and a card whose place empties inside its menu is blank as the drag begins.
+    @Test func gridCardMenusCarryTheCardsPicture() throws {
+        let text = try String(contentsOf: RepoSources.root.appending(path: "Facets/UI/ModelTypes.swift"), encoding: .utf8)
+        #expect(text.contains(/\.draggable\(LibraryDragItem\(url: item\.url\)\) \{ picture \}[^}]*\.contextMenu \{ menu \} preview: \{ picture \}\s*(\/\/[^\n]*\s*)*\.animation\(isAway [^\n]*\.opacity\(isAway/))
+    }
+
+    /// A card's place empties for its drag and always fills again, whatever order the
+    /// system reports the drag in.
+    @Test func draggedCardsComeBack() throws {
+        let card = URL(filePath: "/Library/Test/Bracket.stl")
+        var absence = CardAbsence<Int>()
+        absence.begin(1, card: card)
+        #expect(absence.card == card)
+        absence.end(1)
+        absence.begin(1, card: card)
+        #expect(absence.card == nil)
+        absence.begin(2, card: card)
+        absence.end(1)
+        #expect(absence.card == card)
+        absence.end(2)
+        #expect(absence.card == nil)
+        // Let go where nothing happens: back at once, and the drag's late reports change nothing.
+        absence.begin(3, card: card)
+        absence.callOff()
+        #expect(absence.card == nil)
+        absence.begin(3, card: card)
+        absence.end(3)
+        #expect(absence.card == nil)
+        let text = try String(contentsOf: RepoSources.root.appending(path: "Facets/UI/ModelTypes.swift"), encoding: .utf8)
+        #expect(text.contains("Task.sleep(for: Motion.dragLimit)"))
+    }
+
+    /// A drop that's called off never clears `isTargeted`: the page's drop session has to,
+    /// or "Move to Library" stays on screen after the drag.
+    @Test func calledOffDropsClearThePage() throws {
+        let types = try String(contentsOf: RepoSources.root.appending(path: "Facets/UI/ModelTypes.swift"), encoding: .utf8)
+        #expect(types.contains("isTargeted.wrappedValue = session.phase == .entering || session.phase == .active"))
+        #expect(types.contains("if case .ended(.cancel) = session.phase { LibraryDrag.shared.absence.callOff() }"))
+        let page = try String(contentsOf: RepoSources.root.appending(path: "Facets/Library/FolderView.swift"), encoding: .utf8)
+        #expect(page.contains(".tracksLocalDrag($localDrag, isTargeted: $dropTargeted)"))
+    }
+
+    /// A lifted card is drawn once and kept: it takes any picture in memory, and is made
+    /// again when the card's own picture arrives, or it stays a cloud or a grey cube.
+    @Test func liftedCardsShowTheCardsPicture() throws {
+        let thumbnail = try String(contentsOf: RepoSources.root.appending(path: "Facets/Library/ModelThumbnail.swift"), encoding: .utf8)
+        #expect(thumbnail.contains("let image = image ?? ThumbnailStore.shared.cached(key)"))
+        #expect(thumbnail.contains("ThumbnailStore.shared.cachedShared(for: url"))
+        let types = try String(contentsOf: RepoSources.root.appending(path: "Facets/UI/ModelTypes.swift"), encoding: .utf8)
+        #expect(types.contains(".onPreferenceChange(ThumbnailShown.self) { shown = $0 }"))
+        #expect(types.contains(".id(shown)"))
     }
 
     /// The text from a `.sheet(` or `.popover(` to the end of its content closure.
@@ -189,6 +286,48 @@ enum RepoSources {
                 .map { "\(file.path):\($0.line)" }
         }
         #expect(found.isEmpty, "end the sheet's content with .sheetSize() (Platform.swift): \(found)")
+    }
+
+    /// A file mapped whatever it's on stops the app when its disk is pulled out mid-read.
+    @Test func filesAreMappedOnlyWhereSafe() {
+        #expect(!DesignMapTests.source.contains("options: .alwaysMapped"), "use .mappedIfSafe")
+    }
+
+    /// VoiceOver read the canvas's actions in English in every language.
+    @Test func canvasesSpeakTheUsersLanguage() {
+        let silent = RepoSources.files.filter { file in
+            file.text.components(separatedBy: "ModelCanvasView()").count > file.text.components(separatedBy: "words = .localized").count
+        }.map(\.path)
+        #expect(silent.isEmpty, "set canvas.words = .localized for each ModelCanvasView(): \(silent)")
+        let undo = Self.violations { Self.matches(#"setActionName\(""#, $0.text) }
+        #expect(undo.isEmpty, "an undo name is on screen (Edit > Undo): String(localized:): \(undo)")
+    }
+
+    /// "File Not Found" stayed up for every file sent after it: a cover whose item
+    /// changes keeps its content's state unless the content's identity changes too.
+    @Test func eachFileGetsItsOwnViewer() {
+        let shared = RepoSources.files.filter { file in
+            file.text.contains("item: $router.presented") && !file.text.contains(/ViewerScreen\(file: file[^\n]*\n(\s*\/\/[^\n]*\n)*\s*\.id\(file\)/)
+        }.map(\.path)
+        #expect(shared.isEmpty, "give the presented ViewerScreen .id(file): \(shared)")
+    }
+
+    /// "File Not Found": a sender can delete its file while the app waits, so it's held first.
+    @Test func aSentFileIsHeldBeforeAnythingWaits() throws {
+        let router = try #require(RepoSources.files.first { $0.path.hasSuffix("App/Router.swift") }?.text)
+        let open = try #require(router.firstRange(of: "func open(_ url: URL, library: FileLibrary) {"), "keep Router.open synchronous")
+        let held = try #require(router[open.upperBound...].firstRange(of: "ReceivedFile(url)"))
+        #expect(!router[open.upperBound..<held.lowerBound].contains(/await|Task/))
+    }
+
+    /// AppKit still sends clicks to a view faded to nothing: the Finder's preview couldn't
+    /// be turned. Each fade out is followed by hiding the same view.
+    @Test func fadedViewsAreHidden() {
+        let stuck = RepoSources.files.flatMap { file in
+            file.text.matches(of: /(\w+)\.animator\(\)\.alphaValue = 0/)
+                .filter { !file.text.contains("\($0.output.1).isHidden = true") }.map { "\(file.path): \($0.output.1)" }
+        }
+        #expect(stuck.isEmpty, "hide it in the animation's completion: \(stuck)")
     }
 
     /// The rules themselves: each catches its form, and an opt-out or a zero passes.

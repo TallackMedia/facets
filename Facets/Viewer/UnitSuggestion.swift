@@ -1,27 +1,6 @@
 import MeshKit
 import SwiftUI
 
-/// What the user decided about a file's unit, so it's asked once. Keyed by name and
-/// size: enough to tell files apart without holding on to them.
-enum UnitChoices {
-    private static let key = "viewer.unitChoices"
-
-    static func key(for file: ModelFileRef, size: Int64?) -> String {
-        "\(file.url.lastPathComponent)|\(size ?? -1)"
-    }
-
-    /// The scale chosen for a file: 1 for "keep as saved", nil if never asked.
-    static func factor(for fileKey: String) -> Float? {
-        (UserDefaults.standard.dictionary(forKey: key)?[fileKey] as? NSNumber)?.floatValue
-    }
-
-    static func set(_ factor: Float, for fileKey: String) {
-        var all = UserDefaults.standard.dictionary(forKey: key) ?? [:]
-        all[fileKey] = factor
-        UserDefaults.standard.set(all, forKey: key)
-    }
-}
-
 /// Offered under the size readout when a model is too small to be in millimetres:
 /// the likelier unit first, each with the size it would give.
 struct UnitSuggestionCard: View {

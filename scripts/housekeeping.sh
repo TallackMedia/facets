@@ -18,10 +18,11 @@ done
 # them registered after their folder is gone, so they're unregistered with it. (Only
 # Mac builds: the Mac never registers iOS ones.)
 lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+# Asked of Launch Services itself, not looked for on disk: that also finds the copy an
+# archive makes in Intermediates, and any whose folder went earlier.
 apps=()
-if [ -d .build/DerivedData/Build/Products ]; then
-    while IFS= read -r app; do apps+=("$here/$app"); done < <(find .build/DerivedData/Build/Products -path "*-iphone*" -prune -o -name "*.app" -type d -print -prune)
-fi
+while IFS= read -r app; do apps+=("$app"); done < <("$lsregister" -dump 2>/dev/null \
+    | sed -nE 's/^path: +(.*\.app) \(0x[0-9a-f]+\)$/\1/p' | grep -F "$here/.build/DerivedData/" | sort -u)
 for dir in .build/DerivedData .build/sweep Packages/MeshKit/.build; do
     if [ -d "$dir" ]; then
         echo "removing $(du -sh "$dir" | cut -f1)  $dir"

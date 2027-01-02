@@ -1,13 +1,16 @@
 import MeshKit
 import QuickLook
+import QuickLookThumbnailing
 #if os(iOS)
 import UIKit
 
 /// Quick Look for STL, 3MF and OBJ: long-press a model in Files, or tap one in Mail or
-/// Messages, and it turns in 3D right there.
+/// Messages, and it turns in 3D right there, on Quick Look's own background: it shrinks
+/// the preview to leave room for its bars, and a stage of ours ended in a hard edge there.
 final class PreviewViewController: UIViewController, QLPreviewingController {
     private let canvas = ModelCanvasView()
-    private let backdrop = CAGradientLayer()
+    /// The file's thumbnail, the picture the system's zoom ends on, until the model is in.
+    private let thumbnail = UIImageView()
     private let plateBar = PlateBar()
     private let tooLarge = TooLargeView()
 
@@ -15,7 +18,8 @@ final class PreviewViewController: UIViewController, QLPreviewingController {
         super.viewDidLoad()
         // The size the system's zoom from the Files thumbnail ends at.
         canvas.fill = ModelSnapshotter.fill
-        view.layer.insertSublayer(backdrop, at: 0)
+        canvas.recenters = true
+        canvas.words = .localized
         canvas.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(canvas)
         // Quick Look first shows the preview full screen under its bars, then, once it's
@@ -27,6 +31,15 @@ final class PreviewViewController: UIViewController, QLPreviewingController {
             canvas.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             canvas.topAnchor.constraint(equalTo: safe.topAnchor),
             canvas.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
+        ])
+        thumbnail.contentMode = .scaleAspectFit
+        thumbnail.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(thumbnail)
+        NSLayoutConstraint.activate([
+            thumbnail.leadingAnchor.constraint(equalTo: canvas.leadingAnchor),
+            thumbnail.trailingAnchor.constraint(equalTo: canvas.trailingAnchor),
+            thumbnail.topAnchor.constraint(equalTo: canvas.topAnchor),
+            thumbnail.bottomAnchor.constraint(equalTo: canvas.bottomAnchor),
         ])
         plateBar.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(plateBar)
@@ -50,21 +63,20 @@ final class PreviewViewController: UIViewController, QLPreviewingController {
         }
     }
 
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        backdrop.frame = view.bounds
-    }
-
     private func updateColors() {
-        let dark = traitCollection.userInterfaceStyle == .dark
-        // The app's Stage, Pure Black included, so Quick Look and the viewer match.
-        let stage = Palette.stage(pureBlack: SharedSettings.pureBlack)
-        backdrop.colors = [stage.top, stage.floor].map { $0.resolvedColor(with: traitCollection).cgColor }
-        canvas.renderAppearance.gridColor = RenderAppearance.gridColor(dark: dark)
+        canvas.renderAppearance.gridColor = RenderAppearance.gridColor(dark: traitCollection.userInterfaceStyle == .dark)
     }
 
     func preparePreviewOfFile(at url: URL) async throws {
-        switch try await PreviewContent.load(url) {
+        try await PreviewContent.prepare(url, scale: traitCollection.displayScale) { [weak self] picture in
+            self?.thumbnail.image = UIImage(cgImage: picture)
+        } show: { [weak self] content in
+            self?.show(content)
+        }
+    }
+
+    private func show(_ content: PreviewContent) {
+        switch content {
         case .model(let model):
             canvas.renderAppearance.plateID = model.plates.first?.id
             canvas.setModel(model)
@@ -73,6 +85,7 @@ final class PreviewViewController: UIViewController, QLPreviewingController {
             canvas.isHidden = true
             tooLarge.show(picture)
         }
+        UIView.animate(withDuration: Motion.handoff) { self.thumbnail.alpha = 0 }
     }
 }
 
@@ -172,18 +185,27 @@ import Quartz
 /// in 3D, on Quick Look's own background.
 final class PreviewViewController: NSViewController, QLPreviewingController {
     private let canvas = ModelCanvasView()
+    /// The file's thumbnail, the picture the system's zoom ends on, until the model is in.
+    private let thumbnail = NSImageView()
     private let plateBar = PlateBar()
     private let tooLarge = TooLargeView()
 
     override func loadView() {
         let stage = StageView()
         canvas.fill = ModelSnapshotter.fill
+        canvas.recenters = true
+        canvas.words = .localized
         stage.onAppearanceChange = { [weak self] dark in
             self?.canvas.renderAppearance.gridColor = RenderAppearance.gridColor(dark: dark)
         }
         canvas.frame = stage.bounds
         canvas.autoresizingMask = [.width, .height]
         stage.addSubview(canvas)
+        thumbnail.imageScaling = .scaleProportionallyUpOrDown
+        thumbnail.frame = stage.bounds
+        thumbnail.autoresizingMask = [.width, .height]
+        thumbnail.wantsLayer = true
+        stage.addSubview(thumbnail)
         plateBar.translatesAutoresizingMaskIntoConstraints = false
         stage.addSubview(plateBar)
         NSLayoutConstraint.activate([
@@ -204,7 +226,15 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
     }
 
     func preparePreviewOfFile(at url: URL) async throws {
-        switch try await PreviewContent.load(url) {
+        try await PreviewContent.prepare(url, scale: view.window?.backingScaleFactor ?? 2) { [weak self] picture in
+            self?.thumbnail.image = NSImage(cgImage: picture, size: .zero)
+        } show: { [weak self] content in
+            self?.show(content)
+        }
+    }
+
+    private func show(_ content: PreviewContent) {
+        switch content {
         case .model(let model):
             canvas.renderAppearance.plateID = model.plates.first?.id
             canvas.setModel(model)
@@ -212,6 +242,13 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
         case .tooLarge(let picture):
             canvas.isHidden = true
             tooLarge.show(picture)
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = Motion.handoff
+            thumbnail.animator().alphaValue = 0
+        } completionHandler: { [thumbnail] in
+            // Faded isn't gone: AppKit still gave it every drag meant for the model.
+            MainActor.assumeIsolated { thumbnail.isHidden = true }
         }
     }
 }
@@ -385,6 +422,39 @@ enum PreviewContent {
     case model(Model3D)
     case tooLarge(picture: CGImage?)
 
+    /// Loads `url` for the preview. When the system already has the file's thumbnail (the
+    /// picture its zoom into Quick Look ends on), it goes to `picture` and this returns at
+    /// once, so there's no "Loading…" in between; the model follows through `show`. If the
+    /// load then fails, the thumbnail stays. Otherwise this waits for the load.
+    @MainActor
+    static func prepare(_ url: URL, scale: CGFloat, picture: (CGImage) -> Void, show: @escaping @MainActor (PreviewContent) -> Void) async throws {
+        if let thumbnail = await systemThumbnail(url, scale: scale) {
+            picture(thumbnail)
+            Task { if let content = try? await load(url) { show(content) } }
+            return
+        }
+        show(try await load(url))
+    }
+
+    /// The thumbnail Files or the Finder shows for the file, when it's ready within a
+    /// moment (it usually is, from the system's cache); nil rather than wait for one.
+    static func systemThumbnail(_ url: URL, scale: CGFloat) async -> CGImage? {
+        let side = Size.quickLookPicture
+        let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: side, height: side), scale: scale, representationTypes: .thumbnail)
+        // A race, first answer wins: a task group would wait for the slower one too.
+        let first = FirstAnswer<CGImage?>()
+        return await withCheckedContinuation { continuation in
+            first.continuation = continuation
+            QLThumbnailGenerator.shared.generateBestRepresentation(for: request) { representation, _ in
+                first.answer(representation?.cgImage)
+            }
+            Task {
+                try? await Task.sleep(for: Motion.thumbnailWait)
+                first.answer(nil)
+            }
+        }
+    }
+
     static let tooLargeCaption = String(localized: "Too large to show in 3D here. Open it in Facets to see it.", comment: "Quick Look: shown instead of a model too large to draw, under the picture the file carries if it has one")
 
     @MainActor
@@ -392,7 +462,7 @@ enum PreviewContent {
         let (format, fits) = QuickLookLimits.check(url, for: .preview)
         var tooLarge = !fits
         #if DEBUG
-        tooLarge = tooLarge || SharedSettings.forceTooLarge
+        tooLarge = tooLarge || forceTooLarge
         #endif
         if !tooLarge {
             do {
@@ -402,3 +472,26 @@ enum PreviewContent {
         return .tooLarge(picture: format == .threeMF ? ThreeMFReader.thumbnailImage(at: url) : nil)
     }
 }
+
+/// Resumes a continuation with whichever answer comes first, and ignores the rest.
+private final class FirstAnswer<Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    var continuation: CheckedContinuation<Value, Never>?
+
+    func answer(_ value: Value) {
+        lock.lock()
+        let waiting = continuation
+        continuation = nil
+        lock.unlock()
+        waiting?.resume(returning: value)
+    }
+}
+
+#if DEBUG
+/// Shows the too-large fallback whatever the file, for the Simulator, which sets no memory
+/// limit. Set from the shell (`defaults write` in the App Group's container).
+private var forceTooLarge: Bool {
+    guard let group = Bundle.main.object(forInfoDictionaryKey: "FacetsAppGroup") as? String, !group.isEmpty else { return false }
+    return UserDefaults(suiteName: group)?.bool(forKey: "debug.forceTooLarge") ?? false
+}
+#endif

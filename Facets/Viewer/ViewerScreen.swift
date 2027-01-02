@@ -45,6 +45,13 @@ struct ViewerScreen: View {
     @State private var choosingPrinter = false
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var fileSize: Int64?
+    /// The library's picture of the model, shown where the model will be while it loads:
+    /// the card the viewer zoomed from stays put, and the model fades in over it.
+    @State private var placeholder: PlatformImage?
+    /// "Opening…" waits a moment, so a quick load (or the picture arriving) never flashes it.
+    @State private var showsSpinner = false
+    /// Loading so long that even the picture needs "Opening…" over it.
+    @State private var showsSlowLoad = false
     @State private var isAccessing = false
     @State private var isSaved = false
     @State private var saveError: String?
@@ -86,10 +93,22 @@ struct ViewerScreen: View {
     @State private var feedback = ViewerFeedback()
     /// Auto Orient is working out the best face, or just found there's no better one.
     @State private var autoOrient = AutoOrientState.idle
+    /// A tool tap just missed the model; the panel says so for a moment.
+    @State private var showingMiss = false
+    @State private var missTask: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The tool panel's height and the screen's, for keeping the model above it.
-    @State private var panelHeight: CGFloat = 0
+    /// The tool panel's frame and the screen's height, for keeping the model above it.
+    @State private var panelFrame = CGRect.zero
     @State private var viewHeight: CGFloat = 1
+    /// How much of the width iPhone Duo's bars take: more safe area on their side than on
+    /// the other. Negative down the leading edge, as when it's closed and on its side. 0
+    /// everywhere else, whose bars are at the top and bottom.
+    @State private var rail: CGFloat = 0
+    /// The canvas's whole height, and the part of it under the bars at the top.
+    @State private var canvasHeight = (top: CGFloat(0), whole: CGFloat(1))
+    /// The chips' height, for keeping the model below them. The usual readout's until
+    /// they're drawn, so the loading picture is already where the model will be.
+    @State private var chipsHeight = Size.readoutRoom
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
@@ -100,14 +119,44 @@ struct ViewerScreen: View {
         lifecycle(NavigationStack { viewerStage })
     }
 
+    /// The library's picture while the model loads, at the size the model will be
+    /// framed at (`ModelCanvasView.fill` against the picture's `ModelSnapshotter.fill`).
+    @ViewBuilder
+    private var loadingPicture: some View {
+        if let placeholder {
+            GeometryReader { geometry in
+                let side = min(geometry.size.width, geometry.size.height) * CGFloat(ModelCanvasView.defaultFill / ModelSnapshotter.fill)
+                let framing = ModelCanvasView.framing(in: geometry.size, trailing: obscuredByRail, bottom: obscured, top: obscuredByChip)
+                Image(platformImage: placeholder)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: side * framing.scale, height: side * framing.scale)
+                    .position(x: geometry.size.width / 2 + framing.offset.width, y: geometry.size.height / 2 + framing.offset.height)
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    /// "Opening…", soon where there's nothing else to see, and over the library's picture
+    /// once that has stood there long enough to look stuck.
+    @ViewBuilder
+    private var loadingSign: some View {
+        if case .loading = phase, placeholder == nil ? showsSpinner : showsSlowLoad {
+            // Primary: the style's own grey is faint over a coloured model.
+            ProgressView { Text("Opening \(displayName)…").foregroundStyle(.primary) }
+                .glassCard(padding: CardPadding.loading, cornerRadius: Radius.overlay, maxWidth: nil, margin: 0)
+        }
+    }
+
     /// The model, its chips and panels, and the toolbar.
     private var viewerStage: some View {
         ZStack {
             ViewerBackground(pureBlack: settings.pureBlack)
             switch phase {
             case .loading:
-                ProgressView("Opening \(displayName)…")
-                    .glassCard(padding: CardPadding.loading, cornerRadius: Radius.overlay, maxWidth: nil, margin: 0)
+                EmptyView() // `loadingSign`, over the picture
             case .failed(let error):
                 ContentUnavailableView {
                     Label(error.title, systemImage: Symbol.failed)
@@ -142,23 +191,38 @@ struct ViewerScreen: View {
                     appearance: staged(appearance, for: model),
                     controller: controller,
                     bottomObscured: obscured,
-                    trailingObscured: obscuredByInspector,
+                    trailingObscured: obscuredAtSide,
+                    topObscured: obscuredByChip,
+                    words: .localized,
                     tool: tool?.canvasTool ?? .none,
                     markers: tool == .measure ? measurePoints : [],
-                    onSurfaceTap: { hit, point in surfaceTapped(hit, point, in: model) }
+                    onSurfaceTap: { hit, point in surfaceTapped(hit, point, in: model) },
+                    onSurfaceMiss: { surfaceMissed() }
                 ) {
                     noteInteraction()
                 }
                     // Under the bars, but beside an open inspector rather than behind it.
-                    .ignoresSafeArea(edges: showingInfo && infoAsInspector ? .vertical : .all)
+                    .ignoresSafeArea(edges: showingInfo && infoAsInspector ? [.vertical, .leading] : .all)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { canvasSpan = ($0.maxX, max($0.width, 1)) }
                     .accessibilityLabel(canvasLabel(for: model))
                     .accessibilityHint("Swipe up or down to turn the model or change the view.")
             }
         }
+        .overlay { loadingPicture }
+        .overlay { loadingSign }
         .overlay(alignment: .top) { topOverlay.clearOfFold() }
         .animation(Motion.animation(Motion.panel, reduceMotion: reduceMotion), value: unitSuggestions)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewHeight = max($0, 1) }
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            let insets = proxy.safeAreaInsets
+            let bars = insets.trailing - insets.leading
+            // An inspector beside the canvas is safe area too, but far wider than a bar.
+            return abs(bars) < Size.railMax ? bars / max(proxy.size.width + insets.leading + insets.trailing, 1) : 0
+        } action: { rail = $0 }
+        .onGeometryChange(for: [CGFloat].self) { proxy in
+            let insets = proxy.safeAreaInsets
+            return [insets.top, proxy.size.height + insets.top + insets.bottom]
+        } action: { canvasHeight = ($0[0], max($0[1], 1)) }
         .overlay(alignment: dockedPanel ? .bottomTrailing : .bottom) {
             if dockedPanel { bottomOverlay } else { bottomOverlay.clearOfFold() }
         }
@@ -175,6 +239,8 @@ struct ViewerScreen: View {
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.8), trigger: feedback.settle)
         .sensoryFeedback(.selection, trigger: feedback.tick)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: feedback.alreadyBest)
+        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.4), trigger: feedback.missed)
+        .onChange(of: tool) { showingMiss = false }
         .navigationTitle(displayName)
         .navigationBarTitleDisplayMode(.inline)
         .hidesTabBar()
@@ -192,6 +258,14 @@ struct ViewerScreen: View {
         content
         .onChange(of: appearance.plateID) { announceFit() }
         .task { await load() }
+        .task {
+            try? await Task.sleep(for: Motion.spinnerDelay)
+            showsSpinner = true
+        }
+        .task {
+            try? await Task.sleep(for: Motion.slowLoadDelay)
+            showsSlowLoad = true
+        }
         .onDisappear {
             if isAccessing {
                 file.url.stopAccessingSecurityScopedResource()
@@ -222,15 +296,20 @@ struct ViewerScreen: View {
         }
         // Points on an object that's been hidden would float over nothing.
         .onChange(of: appearance.hiddenObjects) { measurePoints = [] }
-        .onChange(of: tool) { panelHeight = 0 }
-        .onChange(of: unitSuggestions) { panelHeight = 0 }
+        .onChange(of: tool) { panelFrame = .zero }
+        .onChange(of: unitSuggestions) { panelFrame = .zero }
         .errorAlert("Couldn't Save to Library", message: $saveError)
         // Relink a moved file: open the one picked, and point Recents at it instead.
         .fileImporter(isPresented: $findingFile, allowedContentTypes: UTType.models) { result in
             guard case .success(let url) = result else { return }
             recents.remove(fileAt: file.url)
+            #if os(macOS)
             dismiss()
             router.presented = ModelFileRef(url: url, libraryRoot: library.root)
+            #else
+            // Takes this viewer's place.
+            router.open(url, library: library)
+            #endif
         }
         .sheet(isPresented: $choosingPrinter) {
             NavigationStack {
@@ -265,7 +344,7 @@ struct ViewerScreen: View {
                     saveToLibrary()
                 }
                 .contentTransition(.symbolEffect(.replace))
-                .disabled(isSaved)
+                .disabled(isSaved || library.saving.contains(file.url))
             }
         }
         if isLoaded {
@@ -487,6 +566,7 @@ struct ViewerScreen: View {
             // size; beyond that they'd cover what they describe.
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .padding(.top, Spacing.sm)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { chipsHeight = $0 }
         }
     }
 
@@ -507,7 +587,7 @@ struct ViewerScreen: View {
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .frame(maxWidth: dockedPanel ? Size.dockedUnitCard : nil)
             .padding(.bottom, Spacing.sm)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { panelFrame = $0 }
             .transition(panelTransition)
         } else if let tool, let model = shownModel {
             ToolPanel(
@@ -518,6 +598,8 @@ struct ViewerScreen: View {
                 sectionHeight: sectionHeight(in: model) ?? visibleBounds(model).max.z,
                 isTurned: arranged != nil,
                 autoState: autoOrient,
+                missed: showingMiss,
+                misses: feedback.missed,
                 clearPoints: { measurePoints = [] },
                 autoOrient: { autoOrientShowingLayFlat() },
                 turn: { axis in reorient(by: quarterTurn(about: axis), feel: .tick) },
@@ -526,7 +608,7 @@ struct ViewerScreen: View {
             )
             .frame(maxWidth: dockedPanel ? Size.dockedToolPanel : nil)
             .padding(.bottom, Spacing.sm)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { panelFrame = $0 }
             .transition(panelTransition)
         } else if let card = toolbarTip {
             FloatingTip(tip: card)
@@ -564,12 +646,12 @@ struct ViewerScreen: View {
 
     // MARK: Units
 
-    private var unitKey: String { UnitChoices.key(for: file, size: fileSize) }
+    private var unitKey: String { UnitChoices.key(for: file.url, size: fileSize) }
 
     /// STL and OBJ don't say their unit. A model under 2 mm across was almost
     /// certainly saved in metres or inches: apply what the user chose before, or ask.
     private func checkUnits(of model: Model3D) {
-        guard [.stl, .asciiSTL, .obj].contains(model.format) else { return }
+        guard UnitChoices.applies(to: model.format) else { return }
         if let factor = UnitChoices.factor(for: unitKey) {
             if factor != 1 { rescale(to: factor) }
             return
@@ -652,7 +734,22 @@ struct ViewerScreen: View {
         return bounds.min.z + Float(sectionFraction) * bounds.size.z
     }
 
+    /// A tool tap on empty space: a soft tap and a line in the panel, rather than nothing.
+    private func surfaceMissed() {
+        feedback.missed += 1
+        Spoken.announce(String(localized: "Missed the model."))
+        missTask?.cancel()
+        withAnimation(Motion.crossfade) { showingMiss = true }
+        missTask = Task {
+            try? await Task.sleep(for: Motion.missShown)
+            guard !Task.isCancelled else { return }
+            withAnimation(Motion.crossfade) { showingMiss = false }
+        }
+    }
+
     private func surfaceTapped(_ hit: SurfaceHit, _ point: SIMD3<Float>, in model: Model3D) {
+        missTask?.cancel()
+        showingMiss = false
         switch tool {
         case .measure:
             // A third tap starts a new measurement.
@@ -774,15 +871,32 @@ struct ViewerScreen: View {
     }
 
     /// The panel sits at the side, not the bottom, when height is short (iPhone in
-    /// landscape), so it doesn't cover the model.
-    private var dockedPanel: Bool { verticalSizeClass == .compact }
+    /// landscape), so it doesn't cover the model. A closed iPhone Duo on its side keeps it
+    /// at the bottom: its bars take a side, and leave the bottom free.
+    private var dockedPanel: Bool { verticalSizeClass == .compact && rail == 0 }
+
+    /// A tool's panel or the unit question is up.
+    private var showsPanel: Bool { tool != nil || !unitSuggestions.isEmpty }
+
+    /// How much of the canvas a panel docked at the side covers.
+    private var obscuredByDockedPanel: CGFloat {
+        guard showsPanel, dockedPanel, panelFrame.width > 0 else { return 0 }
+        return min(max(canvasSpan.maxX - panelFrame.minX, 0) / canvasSpan.width, 0.6)
+    }
+
+    /// The side covered: a docked panel or an inspector over the canvas, else the rail.
+    private var obscuredAtSide: CGFloat {
+        let covered = max(obscuredByInspector, obscuredByDockedPanel)
+        return covered > 0 ? covered : obscuredByRail
+    }
 
     /// How much of the canvas is covered from the bottom: the Info sheet on iPhone,
     /// or the tool panel. The model reframes into what's left.
     private var obscured: CGFloat {
-        let bottomCard = tool != nil || !unitSuggestions.isEmpty
-        let panel = bottomCard && !dockedPanel ? min((panelHeight + Spacing.sm) / viewHeight, 0.45) : 0
-        return max(obscuredBySheet, panel)
+        let panel = showsPanel && !dockedPanel ? min((panelFrame.height + Spacing.sm) / viewHeight, 0.45) : 0
+        // On its side an iPhone is short enough for the toolbar to lie over the model.
+        let toolbar = verticalSizeClass == .compact && rail == 0 ? 0.08 : 0
+        return max(obscuredBySheet, panel, toolbar)
     }
 
     private var viewerActions: ViewerActions {
@@ -813,6 +927,15 @@ struct ViewerScreen: View {
         .accessibilityHidden(true)
     }
 
+    /// The canvas stops at an open inspector, which has the rail on its own far side.
+    private var obscuredByRail: CGFloat { showingInfo && infoAsInspector ? 0 : rail }
+
+    /// The share of the height that keeps a tall model below the size chip, and the plate
+    /// button when there is one.
+    private var obscuredByChip: CGFloat {
+        ModelCanvasView.topObscured(below: (canvasHeight.top + chipsHeight + Spacing.sm) / canvasHeight.whole, bottom: obscured)
+    }
+
     /// How much of the canvas the inspector covers from the right, when it lies over
     /// the canvas rather than beside it; the model moves into what's left.
     private var obscuredByInspector: CGFloat {
@@ -820,10 +943,11 @@ struct ViewerScreen: View {
         return min(max(canvasSpan.maxX - inspectorMinX, 0) / canvasSpan.width, 0.6)
     }
 
-    /// On iPhone the info sheet's medium detent covers the lower half; keep the model
-    /// in view above it so hiding an object shows what changed.
+    /// On iPhone a half-height sheet covers the lower half; keep the model in view above
+    /// it, so hiding an object (Info) or picking a printer shows what changed.
     private var obscuredBySheet: CGFloat {
-        showingInfo && infoDetent == .medium && sizeClass == .compact ? 0.5 : 0
+        guard sizeClass == .compact else { return 0 }
+        return showingInfo && infoDetent == .medium || choosingPrinter ? 0.5 : 0
     }
 
     /// Teach the gestures in two short beats across the first models opened: drag and
@@ -889,18 +1013,34 @@ struct ViewerScreen: View {
         if file.isExternal, !isAccessing {
             isAccessing = url.startAccessingSecurityScopedResource() // rule-ok: held while the viewer shows the file; stopped when it closes
         }
-        let values = try? url.resourceValues(forKeys: [.fileSizeKey, .ubiquitousItemDownloadingStatusKey])
+        let values = try? url.resourceValues(forKeys: [.fileSizeKey, .ubiquitousItemDownloadingStatusKey, .contentModificationDateKey])
         fileSize = values?.fileSize.map(Int64.init)
+        if placeholder == nil {
+            let look = ThumbnailStore.Look(colorHex: settings.colorHex, usesFileColors: settings.usesFileColors)
+            // The biggest the library has; the grid keeps a smaller one on a phone.
+            for pixels in ThumbnailStore.sizes where placeholder == nil {
+                placeholder = await ThumbnailStore.shared.local(for: url, size: fileSize, modified: values?.contentModificationDate, pixelSize: pixels, look: look)
+            }
+        }
         let wasInCloud = values?.ubiquitousItemDownloadingStatus.map { !ICloudFile.isDownloaded(status: $0) } ?? false
         recents.record(file)
         do {
+            #if DEBUG
+            // FACETS_SLOW=<seconds> holds the load, to see what a slow one shows.
+            if let wait = ProcessInfo.processInfo.environment["FACETS_SLOW"].flatMap(Double.init) { try? await Task.sleep(for: .seconds(wait)) }
+            #endif
             let model = try await Task.detached(priority: .userInitiated) {
                 try Self.loadForViewing(url)
             }.value
             // A multi-plate project opens on its first plate, like the slicer.
             appearance.plateID = model.plates.first?.id
+            #if DEBUG
+            // FACETS_PLATE=2 opens on that plate.
+            if let n = ProcessInfo.processInfo.environment["FACETS_PLATE"].flatMap(Int.init), model.plates.indices.contains(n - 1) { appearance.plateID = model.plates[n - 1].id }
+            #endif
             original = model
             phase = .loaded(model)
+            withAnimation(Motion.animation(Motion.crossfade, reduceMotion: reduceMotion)) { placeholder = nil }
             // Reading it downloaded it; open folders list it again so its cloud badge
             // goes. (A download leaves the folder's own entries alone on the Mac, so
             // the folder watcher doesn't see it.)
@@ -918,7 +1058,12 @@ struct ViewerScreen: View {
             if ProcessInfo.processInfo.environment["FACETS_SHEET"] == "printers" { choosingPrinter = true }
             #endif
         } catch {
-            phase = .failed(FriendlyError(opening: error))
+            let error = FriendlyError(opening: error)
+            if error.kind == .missing, await router.recover(file) { return }
+            placeholder = nil
+            // Not if another has taken its place: that one may have failed too.
+            if router.presented == file { router.failed = file }
+            phase = .failed(error)
         }
     }
 
@@ -1171,6 +1316,7 @@ struct ViewerFeedback {
     var settle = 0
     var tick = 0
     var alreadyBest = 0
+    var missed = 0
 }
 
 /// How a turn should feel: a tick for a quarter turn, a soft landing for a face.

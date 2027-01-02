@@ -19,8 +19,8 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     SWIFT_EMIT_LOC_STRINGS: YES
     TARGETED_DEVICE_FAMILY: "1,2"
-    MARKETING_VERSION: "1.2.1"
-    CURRENT_PROJECT_VERSION: "25"
+    MARKETING_VERSION: "1.2.2"
+    CURRENT_PROJECT_VERSION: "35"
 
 packages:
   MeshKit:
@@ -51,7 +51,7 @@ targets:
     entitlements:
       path: Facets/Facets.entitlements
       properties:
-        # Shared with the Quick Look preview, for Pure Black.
+        # Shared with the Quick Look preview; only its debug switch (debug.forceTooLarge) reads it.
         com.apple.security.application-groups:
           - group.$(FACETS_BUNDLE_ID)
         com.apple.developer.icloud-container-identifiers:
@@ -398,12 +398,15 @@ targets:
       - path: Facets/Library/LibraryLocation.swift
       - path: Facets/Library/ICloudFile.swift
       - path: Facets/Library/CoordinatedRead.swift
+      - path: Facets/Library/ReceivedFile.swift
+      - path: Facets/Library/CardAbsence.swift
       - path: Facets/Library/ThumbnailStore.swift
       - path: Facets/UI/Platform.swift
       - path: Facets/UI/Format.swift
       # Printer verdicts carry their symbol.
       - path: Facets/UI/Symbols.swift
       - path: Facets/Settings/ViewerSettings.swift
+      - path: Facets/Viewer/UnitChoices.swift
       - path: Facets/Settings/PrinterBeds.swift
       - path: Facets/App/LibraryFingerprint.swift
       - path: Shared

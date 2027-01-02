@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 @main
 struct FacetsApp: App {
     // Files and settings are the same in every window.
-    @State private var library = FileLibrary()
+    @State private var library = FileLibrary.shared
     @State private var recents = RecentsStore()
     @State private var locations = LocationsStore()
     @State private var settings = ViewerSettings()
@@ -14,7 +14,13 @@ struct FacetsApp: App {
     #endif
 
     init() {
+        #if os(macOS) && DEBUG
+        StoreShots.prepare()
+        #endif
         FacetsTips.configure()
+        #if os(iOS)
+        ReceivedFile.removeLeftovers()
+        #endif
         #if os(macOS) && DEBUG
         // FACETS_APPEARANCE=light|dark: this app's own appearance, for the visual sweep
         // (the system's is left alone).
@@ -47,6 +53,7 @@ struct FacetsApp: App {
                 .task { if !Self.isSweep { await library.purgeExpired() } }
                 .task(priority: .background) { if !Self.isSweep { await ThumbnailStore.shared.pruneStale() } }
                 .task { await library.connectToICloud() }
+                .onAppear { library.onRelocate = { [recents] in recents.follow(from: $0, to: $1) } }
         }
         #if os(macOS)
         .defaultSize(width: 1100, height: 760)
@@ -102,9 +109,8 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
     /// window group makes a window for it any more.
     func application(_ application: NSApplication, continue userActivity: NSUserActivity,
                      restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
-        guard userActivity.activityType == CSSearchableItemActionType,
-              let url = SpotlightIndexer.url(for: userActivity) else { return false }
-        MainActor.assumeIsolated { MacOpener.shared.open([url]) }
+        guard userActivity.activityType == CSSearchableItemActionType else { return false }
+        Task { if let url = await SpotlightIndexer.url(for: userActivity) { MacOpener.shared.open([url]) } }
         return true
     }
 }
@@ -233,13 +239,37 @@ private struct OpenCommands: Commands {
 /// The Settings window, with a toast centre of its own for Recently Deleted.
 private struct SettingsWindow: View {
     @State private var toasts = ToastCenter()
+    /// Tabs across the top, as Mac Settings windows have: pushed pages put their back
+    /// button centred on a row of its own in this window.
+    @State private var page = SettingsWindow.initialPage
+
+    enum Page: String, Hashable { case general, printerBed, recentlyDeleted, about }
 
     var body: some View {
-        SettingsView()
-            .formStyle(.grouped)
-            .frame(minWidth: 460, idealWidth: 520, minHeight: 480, idealHeight: 640)
-            .toastHost()
-            .environment(toasts)
+        TabView(selection: $page) {
+            Tab("General", systemImage: Symbol.settings, value: Page.general) { SettingsView() }
+            Tab("Printer Bed", systemImage: Symbol.printerBed, value: Page.printerBed) { PrinterBedPicker() }
+            Tab("Recently Deleted", systemImage: Symbol.recentlyDeleted, value: Page.recentlyDeleted) { RecentlyDeletedView() }
+            Tab("About", systemImage: Symbol.about, value: Page.about) { AboutView() }
+        }
+        .formStyle(.grouped)
+        // Left to the system, the bar behind the tabs faded in under the pointer and
+        // flashed at each click. The window's own colour, since a scrolled page shows
+        // through a bar with none.
+        .toolbarBackground(Color(nsColor: .windowBackgroundColor), for: .windowToolbar)
+        .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
+        .frame(minWidth: 460, idealWidth: 520, minHeight: 480, idealHeight: 640)
+        .toastHost()
+        .environment(toasts)
+    }
+
+    /// FACETS_PAGE=recentlyDeleted|printerBed|about opens that tab (debug builds).
+    private static var initialPage: Page {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["FACETS_PAGE"].flatMap(Page.init) ?? .general
+        #else
+        .general
+        #endif
     }
 }
 
@@ -311,20 +341,23 @@ private struct SceneRoot: View {
             // usually gets it first; this handler stays because without it the Mac
             // stopped showing Facets results in Spotlight at all (c9b7802 removed it).
             .onContinueUserActivity(CSSearchableItemActionType) { activity in
-                guard let url = SpotlightIndexer.url(for: activity) else { return }
-                #if os(macOS)
-                MacOpener.shared.open([url])
-                #else
-                router.presented = ModelFileRef(url: url, isExternal: false)
-                #endif
+                Task {
+                    guard let url = await SpotlightIndexer.url(for: activity) else { return }
+                    #if os(macOS)
+                    MacOpener.shared.open([url])
+                    #else
+                    router.presented = ModelFileRef(url: url, isExternal: false)
+                    #endif
+                }
             }
             // A model a Shortcut asked to open: the window in front takes it.
             .onChange(of: pending.file) { claimPendingOpen() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { claimPendingOpen() }
-                if phase == .background { SpotlightIndexer.reindex() }
+                if phase == .background, library.isSettled { SpotlightIndexer.reindex() }
             }
-            .task { SpotlightIndexer.reindex() }
+            // Not before the library is in its place: an empty one would clear the index.
+            .task { if await library.settle() { SpotlightIndexer.reindex() } }
             #if DEBUG
             .task { openFromLaunchEnvironment() }
             #endif
@@ -343,9 +376,9 @@ private struct SceneRoot: View {
     /// Mac, `settings` opens the Settings window), `FACETS_BED=<preset id>|none` the
     /// printer, and on a simulator `FACETS_SAMPLE=library` copies the sample into an
     /// empty library and `FACETS_DELETED=demo` puts it in an empty Recently Deleted. Other screens: FACETS_PAGE (SettingsView), FACETS_SHEET
-    /// (FolderView, ViewerScreen), FACETS_TOOL, FACETS_INFO and FACETS_UNITS
+    /// (FolderView, ViewerScreen), FACETS_TOOL, FACETS_INFO, FACETS_PLATE, FACETS_SLOW and FACETS_UNITS
     /// (ViewerScreen), FACETS_TIPS (FacetsTips), FACETS_BACKGROUND (BringToFront, and no
-    /// launch tidying), FACETS_APPEARANCE (FacetsApp, Mac).
+    /// launch tidying), FACETS_APPEARANCE (FacetsApp, Mac), FACETS_SHOT (StoreShots, Mac).
     private func openFromLaunchEnvironment() {
         let env = ProcessInfo.processInfo.environment
         if let bed = env["FACETS_BED"] {

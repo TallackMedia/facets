@@ -34,10 +34,11 @@ final class RecentsStore {
 
     /// Call while the URL is accessible (inside its security scope).
     func record(_ file: ModelFileRef) {
-        guard !SampleModels.isSample(file.url) else { return }
+        guard !SampleModels.isSample(file.url), !ReceivedFile.isCopy(file.url) else { return }
         guard let bookmark = try? Bookmark.make(file.url) else { return }
         let path = file.url.standardizedFileURL.path
-        let libraryPath = LibraryLocation.relativePath(of: file.url)
+        // Not for one read from the Inbox: the library can move and leave it behind.
+        let libraryPath = file.isExternal ? nil : LibraryLocation.relativePath(of: file.url)
         // The same file, however it was remembered, and dead rows of the same name
         // (left from before the container moved). Each bookmark resolved once: this
         // runs on the main thread as a model opens.
@@ -104,6 +105,19 @@ final class RecentsStore {
     func contains(fileAt url: URL) -> Bool {
         let path = url.standardizedFileURL.path
         return entries.contains { resolve($0)?.standardizedFileURL.path == path }
+    }
+
+    /// A file or folder in the library was renamed or moved: its rows, and those of
+    /// anything inside it, go with it. Both are paths below the library's folder.
+    func follow(from old: String, to new: String) {
+        var changed = false
+        for index in entries.indices {
+            guard let path = entries[index].libraryPath.flatMap({ LibraryLocation.path($0, after: old, became: new) }) else { continue }
+            entries[index].libraryPath = path
+            entries[index].name = URL(filePath: path).deletingPathExtension().lastPathComponent
+            changed = true
+        }
+        if changed { save() }
     }
 
     /// Removes whichever entry points at this file.

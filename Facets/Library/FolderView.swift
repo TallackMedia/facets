@@ -109,13 +109,14 @@ struct FolderView: View {
             .onDrop(of: isBrowsing ? [] : Self.dropTypes, isTargeted: $dropTargeted) { providers in
                 !isBrowsing && acceptDrop(providers, into: folder)
             }
-            .tracksLocalDrag($localDrag)
+            .tracksLocalDrag($localDrag, isTargeted: $dropTargeted)
+            .movesLocalDrops(to: folder, root: library.root)
             // A card dragged from this page can't drop on it: outline the page only for
             // files from elsewhere.
             .overlay { PageDropOutline(isTargeted: dropTargeted && dropFolder == nil && !parentTargeted && !localDrag, edge: pickerEdge) }
             .coordinateSpace(.named(PageDropOutline.page))
-            .overlay(alignment: .top) { parentDropTarget }
-            .animation(Motion.animation(Motion.standard, reduceMotion: reduceMotion), value: dropTargeted || dropFolder != nil || parentTargeted)
+            .overlay(alignment: .bottom) { parentDropTarget }
+            .animation(Motion.animation(Motion.standard, reduceMotion: reduceMotion), value: dragOverPage)
             // The new-user tour, a card at a time above the tab bar.
             .overlay(alignment: .bottom) {
                 FloatingTip(tip: libraryTip)
@@ -156,11 +157,15 @@ struct FolderView: View {
     }
 
     private var keyedContent: some View {
-        #if os(macOS)
-        selectionKeys(content)
-        #else
-        content
-        #endif
+        // Here, not on each of its states: an empty folder's page was white.
+        Group {
+            #if os(macOS)
+            selectionKeys(content)
+            #else
+            content
+            #endif
+        }
+        .background(Color.groupedBackground)
     }
 
     @ViewBuilder
@@ -215,8 +220,7 @@ struct FolderView: View {
                         })
                         .buttonStyle(.plain)
                         .zoomSource(id: item.url, in: zoom)
-                        .libraryDraggable(item.url)
-                        .modifier(CardMenu(item: item, actions: actions(for: item)))
+                        .libraryCardActions(item) { actions(for: item) }
                         #endif
                     }
                 }
@@ -241,7 +245,6 @@ struct FolderView: View {
                 }
                 #endif
             }
-            .background(Color.groupedBackground)
             #if os(macOS)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
             // Keys go to the grid: arrows, Return, Space, Command-Delete, Escape.
@@ -337,6 +340,7 @@ struct FolderView: View {
                         .disabled(true)
                 } else {
                     Button("Save to Library", systemImage: Symbol.saveToLibrary) { save(item) }
+                        .disabled(library.saving.contains(item.url))
                 }
             }
         } else {
@@ -418,7 +422,7 @@ struct FolderView: View {
             undoManager?.registerUndo(withTarget: library) { _ in
                 MainActor.assumeIsolated { undo() }
             }
-            undoManager?.setActionName("Delete \(name)")
+            undoManager?.setActionName(String(localized: "Delete \(name)"))
             toasts.show(String(localized: "Deleted \"\(name)\"", comment: "Toast after deleting, with the item's name"), symbol: Symbol.deleted, actionTitle: String(localized: "Undo"), action: undo)
             #if os(macOS)
             selection.subtract(items.map(\.url))
@@ -511,11 +515,18 @@ struct FolderView: View {
         return folder.deletingLastPathComponent()
     }
 
-    /// While something is dragged over a subfolder, a chip at the top takes it up a
+    /// Something is dragged over the page, or a card of its own has been picked up.
+    private var dragOverPage: Bool {
+        dropTargeted || dropFolder != nil || parentTargeted
+            || LibraryDrag.shared.absence.card?.deletingLastPathComponent().standardizedFileURL.path == folder.standardizedFileURL.path
+    }
+
+    /// While something is dragged over a subfolder, a chip floating at the bottom, clear
+    /// of the cards (at the top it covered the first row on an iPad mini), takes it up a
     /// level: the way out that a folder card gives the way in.
     @ViewBuilder
     private var parentDropTarget: some View {
-        if let parent = enclosingFolder, dropTargeted || dropFolder != nil || parentTargeted {
+        if let parent = enclosingFolder, dragOverPage {
             let name = parent.standardizedFileURL.path == library.root.standardizedFileURL.path ? String(localized: "Library") : parent.lastPathComponent
             Label(String(localized: "Move to \(name)"), systemImage: Symbol.enclosingFolder)
                 .font(.subheadline.weight(.semibold))
@@ -526,8 +537,11 @@ struct FolderView: View {
                 .onDrop(of: Self.dropTypes, isTargeted: $parentTargeted) { providers in
                     acceptDrop(providers, into: parent)
                 }
-                .padding(.top, Spacing.sm)
-                .transition(Motion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion))
+                .movesLocalDrops(to: parent, root: library.root)
+                // Where the library's tips float: above the tab bar, off an active fold.
+                .padding(.bottom, Spacing.md)
+                .clearOfFold()
+                .transition(Motion.transition(.opacity.combined(with: .move(edge: .bottom)), reduceMotion: reduceMotion))
                 .accessibilityHidden(true)
         }
     }
@@ -542,6 +556,7 @@ struct FolderView: View {
             })) { providers in
                 acceptDrop(providers, into: item.url)
             }
+            .movesLocalDrops(to: item.url, root: library.root)
         } else {
             view
         }
@@ -816,7 +831,7 @@ extension FolderView {
         takesDrops(item, LibraryCard(item: item, isSelected: selection.contains(item.url), isDropTarget: dropFolder == item.url))
             .gesture(TapGesture(count: 2).onEnded { activate([item]) })
             .simultaneousGesture(TapGesture().onEnded { click(item) })
-            .libraryDraggable(item.url)
+            .libraryDraggable(item)
             .contextMenu { selectionMenu(for: selection.contains(item.url) ? selectedItems : [item]) }
             // No longer a Button on the Mac, so say it can be opened.
             .accessibilityAddTraits(.isButton)
@@ -833,7 +848,7 @@ extension FolderView {
                 takesDrops(item, LibraryRow(item: item)
                     .dropHighlight(dropFolder == item.url, cornerRadius: Radius.rowThumb, inset: 0))
                     .tag(item.url)
-                    .libraryDraggable(item.url)
+                    .libraryDraggable(item)
             }
         }
         .libraryDragContainer(selection: selection)
@@ -978,26 +993,3 @@ private extension View {
         onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(PageDropOutline.page)).maxY } action: { edge.bottom = $0 }
     }
 }
-
-#if os(iOS)
-/// A grid card's long-press menu. A model shows its picture above the menu; a folder
-/// keeps the system's lifted card, since an empty custom preview is a large blank one.
-private struct CardMenu<Actions: View>: ViewModifier {
-    let item: LibraryItem
-    let actions: Actions
-    @Environment(ViewerSettings.self) private var settings
-
-    func body(content: Content) -> some View {
-        if item.isFolder {
-            content.contextMenu { actions }
-        } else {
-            content.contextMenu { actions } preview: {
-                ModelThumbnail(url: item.url, size: item.size, modified: item.modified, cornerRadius: 0, isDownloaded: item.isDownloaded)
-                    .frame(width: Size.contextPreview, height: Size.contextPreview)
-                    // Previews render outside this view's environment.
-                    .environment(settings)
-            }
-        }
-    }
-}
-#endif

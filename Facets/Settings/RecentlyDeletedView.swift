@@ -45,6 +45,7 @@ struct RecentlyDeletedView: View {
                 }
             }
         }
+        .groupedPage()
         .overlay {
             if loaded, items.isEmpty {
                 ContentUnavailableView("Nothing Deleted", systemImage: Symbol.nothingDeleted, description: Text("Models and folders you delete stay here for 30 days, so you can put them back."))

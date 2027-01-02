@@ -42,42 +42,97 @@ enum LibrarySort: String, CaseIterable, Identifiable {
 @MainActor
 @Observable
 final class FileLibrary {
+    /// The app's one library: its windows', and what Shortcuts and Spotlight wait for,
+    /// which can start Facets with no window to connect it.
+    static let shared = FileLibrary()
+
     private(set) var root: URL
     private(set) var location: LibraryLocation.Kind
     /// Bumped after every change made through the app, so open folders reload.
     private(set) var revision = 0
 
+    /// Files being copied in by Save to Library, so a second tap can't copy one twice.
+    private(set) var saving: Set<URL> = []
+    /// Told of each rename and move, as paths below the root (Recents follows them).
+    @ObservationIgnored var onRelocate: ((_ from: String, _ to: String) -> Void)?
+
     private let fileManager = FileManager.default
     /// The bump already scheduled for outside changes (noteExternalChange).
     @ObservationIgnored private var externalChange: Task<Void, Never>?
 
+    /// What connecting to iCloud touches, so a test can stand in for it.
+    struct Connection {
+        var device = LibraryLocation.deviceRoot
+        var cloud: () async -> URL? = { await LibraryLocation.resolveICloud() }
+        var moveDeviceFiles: (URL) async -> [String: String] = { await LibraryLocation.moveDeviceFiles(into: $0) }
+        var use: (URL, LibraryLocation.Kind) -> Void = { LibraryLocation.use($0, kind: $1) }
+    }
+
+    @ObservationIgnored private let connection: Connection
+    /// Connecting now; whoever asks meanwhile waits for the same one.
+    @ObservationIgnored private var connecting: Task<Void, Never>?
+    /// The library folder is this launch's final one. Until then it can be the wrong
+    /// one: iOS can keep the iCloud folder from a launch until the app asks for it.
+    @ObservationIgnored private(set) var isSettled = false
+    /// Where this launch put files that had an address before: top-level names moved
+    /// from the device folder to iCloud, and files taken from the Inbox.
+    @ObservationIgnored private var movedToCloud: [String: String] = [:]
+    @ObservationIgnored private var adopted: [URL: URL] = [:]
+
     /// Tests pass a temporary folder.
-    init(root: URL = LibraryLocation.current, location: LibraryLocation.Kind = LibraryLocation.kind) {
+    init(root: URL = LibraryLocation.current, location: LibraryLocation.Kind = LibraryLocation.kind, connection: Connection = Connection()) {
         self.root = root
         self.location = location
+        self.connection = connection
     }
 
     /// Finds iCloud Drive and moves the library there, bringing any models saved on
     /// the device along. Falls back to the device folder when iCloud is off.
     func connectToICloud() async {
-        if let cloud = await LibraryLocation.resolveICloud() {
-            let moved = await LibraryLocation.moveDeviceFiles(into: cloud)
-            LibraryLocation.use(cloud, kind: .iCloud)
-            if root != cloud || moved > 0 {
+        let task = connecting ?? Task { await connect() }
+        connecting = task
+        await task.value
+    }
+
+    /// Waits for the library to be in its place, before a library file's address is
+    /// worked out or used. False if iCloud is taking too long (its first setup on a
+    /// device can).
+    @discardableResult
+    func settle(within limit: Duration = .seconds(5)) async -> Bool {
+        guard !isSettled else { return true }
+        Task { await connectToICloud() }
+        let end = ContinuousClock.now + limit
+        // Cancelled, the sleep returns at once: without the check this would spin.
+        while !isSettled, !Task.isCancelled, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(20)) }
+        return isSettled
+    }
+
+    private func connect() async {
+        let start = location
+        defer {
+            Logger(subsystem: "Facets", category: "library").notice("Library started on \(String(describing: start), privacy: .public), now on \(String(describing: self.location), privacy: .public), \(self.movedToCloud.count) moved to iCloud")
+            isSettled = true
+            connecting = nil
+        }
+        if let cloud = await connection.cloud() {
+            let moved = await connection.moveDeviceFiles(cloud)
+            movedToCloud.merge(moved) { $1 }
+            connection.use(cloud, .iCloud)
+            if root != cloud || !moved.isEmpty {
                 root = cloud
                 location = .iCloud
                 revision += 1
             }
         } else if location == .iCloud {
-            LibraryLocation.use(LibraryLocation.deviceRoot, kind: .device)
-            root = LibraryLocation.deviceRoot
+            connection.use(connection.device, .device)
+            root = connection.device
             location = .device
             revision += 1
         }
     }
 
     func isInInbox(_ url: URL) -> Bool {
-        url.standardizedFileURL.resolvingSymlinksInPath().path.hasPrefix(LibraryLocation.deviceRoot.appending(path: "Inbox").resolvingSymlinksInPath().path + "/")
+        url.standardizedFileURL.resolvingSymlinksInPath().path.hasPrefix(connection.device.appending(path: "Inbox").resolvingSymlinksInPath().path + "/")
     }
 
     /// Lists a folder's models and subfolders, without counting what's in the
@@ -191,7 +246,7 @@ final class FileLibrary {
     // MARK: Changes
 
     @discardableResult
-    func createFolder(in folder: URL, named name: String = "New Folder") throws -> URL {
+    func createFolder(in folder: URL, named name: String = String(localized: "New Folder")) throws -> URL {
         let url = uniqueURL(for: name, in: folder)
         try Self.coordinatedWrite(url) { try FileManager.default.createDirectory(at: $0, withIntermediateDirectories: false) }
         revision += 1
@@ -210,6 +265,7 @@ final class FileLibrary {
         // the file itself, so step through a temporary name instead of making "Name 2".
         // (On a case-sensitive one another file may really have it; then it's taken.)
         let destination = folder.appending(path: fileName)
+        let old = LibraryLocation.relativePath(of: item.url, in: root)
         if fileName.lowercased() == item.url.lastPathComponent.lowercased(),
            !fileManager.fileExists(atPath: destination.path) || Self.isSameFile(destination, item.url) {
             let temporary = folder.appending(path: ".\(UUID().uuidString)")
@@ -221,13 +277,21 @@ final class FileLibrary {
                 try? Self.coordinatedMove(temporary, to: item.url)
                 throw error
             }
+            relocated(from: old, to: destination)
             revision += 1
             return destination
         }
         let unique = uniqueURL(for: fileName, in: folder)
         try Self.coordinatedMove(item.url, to: unique)
+        relocated(from: old, to: unique)
         revision += 1
         return unique
+    }
+
+    /// `old` is worked out before the move, while the file is there to resolve.
+    private func relocated(from old: String?, to url: URL) {
+        guard let old, let new = LibraryLocation.relativePath(of: url, in: root) else { return }
+        onRelocate?(old, new)
     }
 
     /// A name the library lists: no leading dots (hidden files), and not Inbox at the
@@ -462,9 +526,12 @@ final class FileLibrary {
     }
 
     /// Copies a model from outside the library into its top folder. Returns the name
-    /// it was saved under, as a title shows it ("Saved to Library as …").
+    /// it was saved under, as a title shows it ("Saved to Library as …"), or nil if this
+    /// one is already being saved.
     func saveCopy(of url: URL) async throws -> String? {
-        try await importFiles([url], into: root).first.map { Format.title(of: $0) }
+        guard saving.insert(url).inserted else { return nil }
+        defer { saving.remove(url) }
+        return try await importFiles([url], into: root).first.map { Format.title(of: $0) }
     }
 
     func move(_ items: [LibraryItem], to folder: URL) throws {
@@ -476,7 +543,10 @@ final class FileLibrary {
             if item.isFolder, target == source || target.hasPrefix(source + "/") {
                 throw CocoaError(.fileWriteInvalidFileName, userInfo: [NSLocalizedDescriptionKey: String(localized: "A folder can't go inside itself.")])
             }
-            try Self.coordinatedMove(item.url, to: uniqueURL(for: visibleName(item.url.lastPathComponent, in: folder), in: folder))
+            let old = LibraryLocation.relativePath(of: item.url, in: root)
+            let destination = uniqueURL(for: visibleName(item.url.lastPathComponent, in: folder), in: folder)
+            try Self.coordinatedMove(item.url, to: destination)
+            relocated(from: old, to: destination)
         }
     }
 
@@ -529,7 +599,34 @@ final class FileLibrary {
         return (copied, firstError)
     }
 
-    func adoptFromInbox(_ url: URL) throws -> URL {
+    /// Where a file the system handed over is to be read from, and whether it's outside
+    /// the library. One sent as a copy lands in Documents/Inbox, which iOS owns and
+    /// empties, so it moves into the library. That, and any file in the device folder,
+    /// waits for the library to settle: connecting to iCloud moves the device folder's
+    /// files away, and a viewer given the old address said "File Not Found".
+    func place(for url: URL, within limit: Duration = .seconds(5)) async -> (url: URL, isExternal: Bool) {
+        guard let devicePath = LibraryLocation.relativePath(of: url, in: connection.device) else {
+            return (url, !LibraryLocation.contains(url, in: root))
+        }
+        let settled = await settle(within: limit)
+        if isInInbox(url) {
+            if fileManager.fileExists(atPath: url.path) {
+                // Still waiting on iCloud, or it can't move: the Inbox is safe to read from.
+                guard settled, let new = try? adoptFromInbox(url) else { return (url, true) }
+                adopted[url] = new
+                return (new, false)
+            }
+            // Handed over twice: the first time moved it.
+            return adopted[url].map { ($0, false) } ?? (url, true)
+        }
+        // Only one that has gone: a new file can have a moved one's name.
+        for (old, new) in movedToCloud where !fileManager.fileExists(atPath: url.path) {
+            if let path = LibraryLocation.path(devicePath, after: old, became: new) { return (root.appending(path: path), false) }
+        }
+        return (url, !LibraryLocation.contains(url, in: root))
+    }
+
+    private func adoptFromInbox(_ url: URL) throws -> URL {
         let destination = uniqueURL(for: url.lastPathComponent, in: root)
         try Self.coordinatedMove(url, to: destination)
         revision += 1

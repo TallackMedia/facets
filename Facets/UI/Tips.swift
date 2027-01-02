@@ -28,6 +28,11 @@ enum FacetsTips {
             Task { @MainActor in TipsState.shared.isOn = false }
         }
         #endif
+        #if targetEnvironment(simulator)
+        // FACETS_TIPS=reset starts the tour over, for the sweep's tip screens. Simulators
+        // only: a Mac debug build shares the real app's tip records.
+        if ProcessInfo.processInfo.environment["FACETS_TIPS"] == "reset" { try? Tips.resetDatastore() }
+        #endif
         try? Tips.configure([.displayFrequency(.immediate)])
         #if DEBUG
         // FACETS_TIPS_DONE=size,fit marks those tips seen, to step through the tour.

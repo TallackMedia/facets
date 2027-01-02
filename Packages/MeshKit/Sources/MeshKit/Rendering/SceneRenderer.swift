@@ -146,9 +146,9 @@ public final class SceneRenderer {
     }
 
     /// `pixelsPerPoint` keeps the grid lines the same thickness on every screen.
-    /// `obscured` (the fractions of the view covered from the trailing edge, x, and
-    /// the bottom, y) fits the picture into the part left uncovered.
-    public func encode(into encoder: MTLRenderCommandEncoder, camera: OrbitCamera, aspect: Float, pixelsPerPoint: Float = 1, obscured: SIMD2<Float> = .zero) {
+    /// `obscured` (the fractions of the view covered from the trailing edge, x,
+    /// the bottom, y, and the top, z) fits the picture into the part left uncovered.
+    public func encode(into encoder: MTLRenderCommandEncoder, camera: OrbitCamera, aspect: Float, pixelsPerPoint: Float = 1, obscured: SIMD3<Float> = .zero) {
         guard model != nil else { return }
         var frame = FrameUniforms(
             view: camera.viewMatrix,
@@ -162,29 +162,38 @@ public final class SceneRenderer {
         encoder.setCullMode(.none)
         // STL and 3MF wind outward faces counter-clockwise; the section view relies on
         // telling the outside of a wall from its inside.
-        encoder.setFrontFacing(.counterClockwise)
         encoder.setTriangleFillMode(appearance.wireframe ? .lines : .fill)
         encoder.setVertexBytes(&frame, length: MemoryLayout<FrameUniforms>.stride, index: 1)
         encoder.setFragmentBytes(&frame, length: MemoryLayout<FrameUniforms>.stride, index: 1)
 
-        for part in visibleParts {
-            guard let gpu = geometries[ObjectIdentifier(part.geometry)] else { continue }
-            var color = appearance.baseColor
-            if appearance.usesFileColors, let fileColor = part.color { color = fileColor }
-            let mirrored = simd_determinant(part.transform) < 0
-            var uniforms = PartUniforms(model: part.transform, color: color, options: SIMD4(appearance.wireframe ? 1 : 0, mirrored ? 1 : 0, 0, 0))
-            // Paint wins ties with coincident faces of its own object (see isPaint).
-            if part.isPaint { encoder.setDepthBias(-8, slopeScale: -2, clamp: 0) }
-            encoder.setVertexBuffer(gpu.positions, offset: 0, index: 0)
-            encoder.setVertexBytes(&uniforms, length: MemoryLayout<PartUniforms>.stride, index: 2)
-            encoder.setFragmentBytes(&uniforms, length: MemoryLayout<PartUniforms>.stride, index: 2)
-            if let indices = gpu.indices {
-                encoder.drawIndexedPrimitives(type: .triangle, indexCount: gpu.count, indexType: .uint32, indexBuffer: indices, indexBufferOffset: 0)
-            } else {
-                encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: gpu.count)
+        // Solids that touch have two faces in one place, one facing in and one out, and a
+        // cut can open onto both. So the inward faces are drawn on their own, set back a
+        // hair, and the outward ones win; otherwise the two show in streaks.
+        let passes: [MTLCullMode] = appearance.sectionHeight == nil ? [.none] : [.front, .back]
+        for culled in passes {
+            encoder.setCullMode(culled)
+            for part in visibleParts {
+                guard let gpu = geometries[ObjectIdentifier(part.geometry)] else { continue }
+                var color = appearance.baseColor
+                if appearance.usesFileColors, let fileColor = part.color { color = fileColor }
+                let mirrored = simd_determinant(part.transform) < 0
+                // A mirrored part's outward faces wind the other way, for the culling too.
+                encoder.setFrontFacing(mirrored ? .clockwise : .counterClockwise)
+                var uniforms = PartUniforms(model: part.transform, color: color, options: SIMD4(appearance.wireframe ? 1 : 0, culled == .front ? 1e-4 : 0, 0, 0))
+                // Paint wins ties with coincident faces of its own object (see isPaint).
+                if part.isPaint { encoder.setDepthBias(-8, slopeScale: -2, clamp: 0) }
+                encoder.setVertexBuffer(gpu.positions, offset: 0, index: 0)
+                encoder.setVertexBytes(&uniforms, length: MemoryLayout<PartUniforms>.stride, index: 2)
+                encoder.setFragmentBytes(&uniforms, length: MemoryLayout<PartUniforms>.stride, index: 2)
+                if let indices = gpu.indices {
+                    encoder.drawIndexedPrimitives(type: .triangle, indexCount: gpu.count, indexType: .uint32, indexBuffer: indices, indexBufferOffset: 0)
+                } else {
+                    encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: gpu.count)
+                }
+                if part.isPaint { encoder.setDepthBias(0, slopeScale: 0, clamp: 0) }
             }
-            if part.isPaint { encoder.setDepthBias(0, slopeScale: 0, clamp: 0) }
         }
+        encoder.setCullMode(.none)
         encoder.setTriangleFillMode(.fill)
 
         if appearance.showsGrid, let grid {
@@ -206,28 +215,35 @@ public final class SceneRenderer {
     }
 
     /// The projection `encode` uses, shift included.
-    func projection(camera: OrbitCamera, aspect: Float, obscured: SIMD2<Float>) -> simd_float4x4 {
+    func projection(camera: OrbitCamera, aspect: Float, obscured: SIMD3<Float>) -> simd_float4x4 {
         Self.shift(obscured) * camera.projectionMatrix(aspect: aspect, sceneRadius: sceneRadius + simd_distance(camera.target, focusBounds.center))
     }
 
     /// World to clip space exactly as drawn, for turning a tap into a ray and a
     /// world point back into a spot on screen.
-    public func viewProjection(camera: OrbitCamera, aspect: Float, obscured: SIMD2<Float> = .zero) -> simd_float4x4 {
+    public func viewProjection(camera: OrbitCamera, aspect: Float, obscured: SIMD3<Float> = .zero) -> simd_float4x4 {
         projection(camera: camera, aspect: aspect, obscured: obscured) * camera.viewMatrix
     }
 
     /// Fits the picture into the part of the view left uncovered: scaled down by the
     /// larger covered fraction and moved into the rest. From the bottom it sits
-    /// slightly low, so the chips at the top stay clear; from the trailing edge it's
-    /// centred in what's left.
-    private static func shift(_ amount: SIMD2<Float>) -> simd_float4x4 {
+    /// slightly low, so the chips at the top stay clear; from the trailing edge or the
+    /// top it's centred in what's left.
+    private static func shift(_ amount: SIMD3<Float>) -> simd_float4x4 {
         var m = matrix_identity_float4x4
-        let scale = 1 - max(amount.x, amount.y)
+        let (scale, offset) = framing(obscured: amount)
         m.columns.0.x = scale
         m.columns.1.y = scale
-        m.columns.3.x = -amount.x
-        m.columns.3.y = amount.y * 0.85
+        m.columns.3.x = offset.x
+        m.columns.3.y = offset.y
         return m
+    }
+
+    /// Where the picture goes with parts of the view covered (trailing, or leading when
+    /// negative; bottom; top):
+    /// its size, and its centre from the view's, each axis -1 to 1 with y up.
+    static func framing(obscured: SIMD3<Float>) -> (scale: Float, offset: SIMD2<Float>) {
+        (1 - max(abs(obscured.x), obscured.y + obscured.z), SIMD2(-obscured.x, obscured.y * 0.85 - obscured.z))
     }
 
     /// A millimetre grid on a soft plate under the model, sized to it. The lines are

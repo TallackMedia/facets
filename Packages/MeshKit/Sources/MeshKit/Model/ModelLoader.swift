@@ -11,7 +11,8 @@ public enum ModelLoader {
 
     public static func load(_ url: URL) throws -> Model3D {
         let name = url.deletingPathExtension().lastPathComponent
-        let data = try Data(contentsOf: url, options: .alwaysMapped)
+        // Not .alwaysMapped: a disk pulled out mid-read would stop the app, not throw.
+        let data = try Data(contentsOf: url, options: .mappedIfSafe)
         return try load(data, name: name, fileExtension: url.pathExtension)
     }
 

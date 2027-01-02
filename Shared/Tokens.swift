@@ -62,6 +62,10 @@ enum Size {
     /// Library grid cards, as the adaptive grid fits them.
     static let gridCardMin: CGFloat = 150
     static let gridCardMax: CGFloat = 220
+    /// Wider than iPhone Duo's rail of bars, narrower than any inspector.
+    static let railMax: CGFloat = 120
+    /// The viewer's two-line readout with the gap above it, until it's measured.
+    static let readoutRoom: CGFloat = 52
     /// Floating cards (tool panels, tips, the unit card) on a wide screen.
     static let cardMaxWidth: CGFloat = 440
     /// An empty state's message.
@@ -75,8 +79,6 @@ enum Size {
     static let inspectorMin: CGFloat = 320
     static let inspectorIdeal: CGFloat = 360
     static let inspectorMax: CGFloat = 440
-    /// A library card's context-menu preview.
-    static let contextPreview: CGFloat = 300
     /// Colour swatches: the presets in Settings, and a filament or object beside its name.
     static let swatch: CGFloat = 36
     static let swatchSmall: CGFloat = 18
@@ -91,6 +93,8 @@ enum Size {
     static let tipGlyphWidth: CGFloat = 28
     /// A tip's close button as drawn (its hit area is `minTapTarget`).
     static let smallCloseButton: CGFloat = 30
+    /// Kept round a dragged card on the Mac, for a selected one's outline and name wash.
+    static let dragPictureRoom: CGFloat = max(Stroke.outline, Spacing.xs)
     /// The glyph row above a tool button's title.
     static let toolGlyphHeight: CGFloat = 22
     /// The Settings gear at the foot of the Mac's sidebar.
@@ -150,6 +154,15 @@ enum Motion {
     /// Words changing in place (Lay Flat's hint line). A fade, so it stays under Reduce Motion.
     static let crossfade = Animation.easeInOut(duration: 0.2)
 
+    /// Quick Look's picture giving way to the model (UIKit and AppKit, in seconds).
+    static let handoff: Double = 0.2
+    /// How long a load runs before "Opening…" shows, so a quick one never flashes it.
+    static let spinnerDelay = Duration.milliseconds(400)
+    /// How long the library's picture stands in alone before "Opening…" shows over it.
+    static let slowLoadDelay = Duration.seconds(1.5)
+    /// How long Quick Look waits for the system's thumbnail before showing "Loading…" instead.
+    static let thumbnailWait = Duration.milliseconds(300)
+
     /// The gesture hint waits for the model to appear, then stays this long.
     static let hintDelay = Duration.seconds(0.6)
     static let hintShown = Duration.seconds(6)
@@ -158,6 +171,14 @@ enum Motion {
     static let toastWithActionShown = Duration.seconds(6)
     /// Lay Flat's "Already the best way up to print."
     static let alreadyBestShown = Duration.seconds(2.5)
+    /// A tool's "Missed the model." after a tap on empty space.
+    static let missShown = Duration.seconds(2.5)
+    /// A dragged card's place fills again after this long, if the drag's end never arrives.
+    static let dragLimit = Duration.seconds(30)
+
+    /// The tool panel's small shake at a tap that missed: each place it swings to, in points.
+    static let shake: [CGFloat] = [-8, 7, -5, 3, 0]
+    static let shakeStep: Double = 0.07
 
     /// The animation, or none with Reduce Motion on.
     static func animation(_ animation: Animation, reduceMotion: Bool) -> Animation? {

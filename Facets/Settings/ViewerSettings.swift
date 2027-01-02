@@ -44,10 +44,9 @@ enum MeasurementUnits: String, CaseIterable, Identifiable {
     /// Where the choice is kept.
     static let defaultsKey = "viewer.units"
 
-    /// The units set in Facets, or the locale's when none is; the app and Shortcuts both read this.
-    static func saved(in defaults: UserDefaults = .standard, locale: Locale = .current) -> MeasurementUnits {
-        MeasurementUnits(rawValue: defaults.string(forKey: defaultsKey) ?? "")
-            ?? (locale.measurementSystem == .us ? .inches : .millimetres)
+    /// The units set in Facets, or millimetres everywhere, as slicers use; the app and Shortcuts both read this.
+    static func saved(in defaults: UserDefaults = .standard) -> MeasurementUnits {
+        MeasurementUnits(rawValue: defaults.string(forKey: defaultsKey) ?? "") ?? .millimetres
     }
 }
 
@@ -96,7 +95,6 @@ final class ViewerSettings {
     var pureBlack: Bool {
         didSet {
             defaults.set(pureBlack, forKey: "display.pureBlack")
-            SharedSettings.pureBlack = pureBlack
         }
     }
 
@@ -189,8 +187,6 @@ final class ViewerSettings {
         customBedDepth = defaults.object(forKey: "viewer.bed.depth") as? Float ?? 256
         customBedHeight = defaults.object(forKey: "viewer.bed.height") as? Float ?? 256
         units = MeasurementUnits.saved(in: defaults)
-        // Earlier builds kept Pure Black only here; let Quick Look see it too.
-        SharedSettings.pureBlack = pureBlack
     }
 
     var color: Color {

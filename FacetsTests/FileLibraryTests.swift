@@ -17,6 +17,7 @@ import Testing
         try? FileManager.default.removeItem(at: root)
     }
 
+    @discardableResult
     private func file(_ name: String, in folder: URL? = nil) throws -> LibraryItem {
         let url = (folder ?? root).appending(path: name)
         try Data("solid x\nendsolid x\n".utf8).write(to: url)
@@ -25,6 +26,45 @@ import Testing
 
     private func listed() -> [String] {
         FileLibrary.scan(root, sort: .name, root: root).map(\.url.lastPathComponent).sorted()
+    }
+
+    /// Recents kept the old path, so a renamed or moved model vanished from it.
+    @Test func renamesAndMovesAreReported() throws {
+        var told: [[String]] = []
+        library.onRelocate = { told.append([$0, $1]) }
+        let parts = LibraryItem(url: try library.createFolder(in: root, named: "Parts"), isFolder: true, size: nil, modified: nil, childCount: nil)
+        try library.rename(try file("a.stl"), to: "b")
+        try library.rename(LibraryItem(url: root.appending(path: "b.stl"), isFolder: false, size: nil, modified: nil, childCount: nil), to: "B")
+        try file("c.stl", in: parts.url)
+        // The second can't go; the first already has, and is still reported.
+        #expect(throws: (any Error).self) { try library.move([try file("c.stl"), parts], to: parts.url) }
+        try library.rename(parts, to: "Bits")
+        #expect(told == [["a.stl", "b.stl"], ["b.stl", "B.stl"], ["c.stl", "Parts/c 2.stl"], ["Parts", "Bits"]])
+    }
+
+    @Test func pathsFollowTheirFolder() {
+        func after(_ path: String) -> String? { LibraryLocation.path(path, after: "Parts", became: "Old/Bits") }
+        #expect(after("Parts") == "Old/Bits")
+        #expect(after("Parts/a/b.stl") == "Old/Bits/a/b.stl")
+        #expect(after("Parts 2/b.stl") == nil)
+        #expect(after("a/Parts") == nil)
+    }
+
+    /// Two quick taps on Save to Library made two copies.
+    @Test func savingTwiceAtOnceCopiesOnce() async throws {
+        let outside = FileManager.default.temporaryDirectory.appending(path: "FacetsTests-\(UUID().uuidString).stl")
+        try Data("solid x\nendsolid x\n".utf8).write(to: outside)
+        defer { try? FileManager.default.removeItem(at: outside) }
+        async let first = library.saveCopy(of: outside)
+        async let second = library.saveCopy(of: outside)
+        let names = try await [first, second]
+        #expect(names.compactMap(\.self).count == 1)
+        #expect(listed().count == 1)
+        #expect(library.saving.isEmpty)
+        // Later on, on purpose, is another copy; a failure can be tried again.
+        #expect(try await library.saveCopy(of: outside) != nil)
+        await #expect(throws: (any Error).self) { try await library.saveCopy(of: root.appending(path: "gone.stl")) }
+        #expect(library.saving.isEmpty)
     }
 
     @Test func renameNeverHidesTheFile() throws {
@@ -226,6 +266,100 @@ import Testing
         for _ in 0..<50 where !heard.value { try await Task.sleep(for: .milliseconds(20)) }
         #expect(heard.value)
         #expect(FileLibrary.withChildCounts(FileLibrary.scan(root, sort: .name, root: root)).map(\.childCount) == [2])
+    }
+
+    /// "File Not Found": the sending app deleted its file before it was read.
+    @Test func aReceivedFileOutlivesItsSender() async throws {
+        let sent = try file("boat.3mf", in: root).url
+        let contents = try Data(contentsOf: sent)
+        var received: ReceivedFile? = ReceivedFile(sent)
+        _ = await received?.copy() // Opened in the background: without this the file could be gone first.
+        try FileManager.default.removeItem(at: sent)
+        let copy = try #require(await received?.copy())
+        #expect(copy.lastPathComponent == "boat.3mf")
+        #expect(ReceivedFile.isCopy(copy) && !ReceivedFile.isCopy(sent))
+        #expect(try Data(contentsOf: copy) == contents)
+        // Twice gives the whole file again; let go, the copy goes too.
+        #expect(await received?.copy() == copy)
+        #expect(try Data(contentsOf: copy) == contents)
+        received = nil
+        #expect(!FileManager.default.fileExists(atPath: copy.path))
+        #expect(await ReceivedFile(sent).copy() == nil)
+    }
+
+    @Test(arguments: [
+        ("Containers/Data/Application/1-A/tmp/a.3mf", true),
+        ("Containers/Data/Application/1-A/Library/Caches/x/a.3mf", true),
+        ("Containers/Shared/AppGroup/1-A/tmp/a.3mf", true),
+        ("Containers/Data/Application/1-A/Documents/tmp/a.3mf", false),
+        ("Library/Mobile Documents/com~apple~CloudDocs/tmp/a.3mf", false),
+    ])
+    func onlyAnAppsOwnTemporaryFolderCounts(_ path: String, _ expected: Bool) {
+        #expect(ReceivedFile(URL(filePath: "/private/var/mobile/" + path)).isTemporary == expected)
+    }
+
+    /// Leaving Recents cancels its rows' waits: each went round flat out on the main thread.
+    @Test func aCancelledWaitEndsAtOnce() async throws {
+        let (library, _, _, _) = try starting(cloudAfter: .seconds(1))
+        let start = ContinuousClock.now
+        let wait = Task { await library.settle() }
+        wait.cancel()
+        #expect(await wait.value == false)
+        #expect(ContinuousClock.now - start < .milliseconds(500))
+    }
+
+    /// A library starting on the device folder, whose iCloud answers after `delay`.
+    private func starting(cloudAfter delay: Duration, copy: String = "boat.3mf") throws -> (library: FileLibrary, device: URL, cloud: URL, sent: URL) {
+        let device = root.appending(path: "Device", directoryHint: .isDirectory), cloud = root.appending(path: "Cloud", directoryHint: .isDirectory)
+        for folder in [device.appending(path: "Inbox"), cloud] { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        let connection = FileLibrary.Connection(
+            device: device,
+            cloud: { try? await Task.sleep(for: delay); return cloud },
+            moveDeviceFiles: { await LibraryLocation.moveDeviceFiles(from: device, into: $0) { try FileManager.default.moveItem(at: $0, to: $1) } },
+            use: { _, _ in }
+        )
+        return (FileLibrary(root: device, location: .device, connection: connection), device, cloud, try file(copy, in: device.appending(path: "Inbox")).url)
+    }
+
+    /// "File Not Found" on a file just sent from another app: it went to the device
+    /// folder, and connecting to iCloud moved it on before the viewer read it.
+    @Test func aSentCopyKeepsItsAddressWhileICloudConnects() async throws {
+        let (library, _, cloud, sent) = try starting(cloudAfter: .milliseconds(100))
+        async let connected: Void = library.connectToICloud()
+        let place = await library.place(for: sent)
+        await connected
+        await library.connectToICloud()
+        #expect(place.url.path == cloud.appending(path: "boat.3mf").path && !place.isExternal)
+        #expect(FileManager.default.fileExists(atPath: place.url.path))
+        // Handed over a second time: the same model, not a dead address or a copy.
+        #expect(await library.place(for: sent).url == place.url)
+        // The same name again is a new file.
+        try file("boat.3mf", in: sent.deletingLastPathComponent())
+        #expect(await library.place(for: sent).url.lastPathComponent == "boat 2.3mf")
+    }
+
+    /// iCloud's first setup can take long: the file opens from the Inbox meanwhile,
+    /// which connecting leaves alone.
+    @Test func aSentCopyOpensWhenICloudIsSlow() async throws {
+        let (library, _, _, sent) = try starting(cloudAfter: .milliseconds(400))
+        let place = await library.place(for: sent, within: .milliseconds(50))
+        #expect(place.url == sent && place.isExternal)
+        await library.connectToICloud()
+        #expect(FileManager.default.fileExists(atPath: sent.path))
+    }
+
+    /// A file opened from On My iPhone › Facets is followed into iCloud.
+    @Test func aDeviceFileIsFollowedIntoICloud() async throws {
+        let (library, device, cloud, _) = try starting(cloudAfter: .milliseconds(50))
+        let parts = device.appending(path: "Parts", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: parts, withIntermediateDirectories: true)
+        let place = await library.place(for: try file("a.stl", in: parts).url)
+        #expect(place.url.path == cloud.appending(path: "Parts/a.stl").path && !place.isExternal)
+        #expect(FileManager.default.fileExists(atPath: place.url.path))
+        // A new file with a moved one's name is itself.
+        try FileManager.default.createDirectory(at: parts, withIntermediateDirectories: true)
+        let new = try file("a.stl", in: parts).url
+        #expect(await library.place(for: new).url == new)
     }
 }
 

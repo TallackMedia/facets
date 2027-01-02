@@ -154,6 +154,29 @@ extension View {
             .frame(minWidth: Size.macSheetWidth.min, idealWidth: Size.macSheetWidth.ideal, maxWidth: Size.macSheetWidth.max,
                    minHeight: Size.macSheetHeight.min, idealHeight: Size.macSheetHeight.ideal, maxHeight: Size.macSheetHeight.max)
         #else
+        // Solid, not glass: a model or a card behind showed through as a coloured
+        // smear under the rows (the Printer Bed and Move sheets, 20 Nov sweep).
+        presentationBackground(Color.groupedBackground)
+        #endif
+    }
+
+    /// A list that can be empty. iOS drops an empty list's grey, so its page went white
+    /// beside the others.
+    func groupedPage() -> some View {
+        #if os(iOS)
+        scrollContentBackground(.hidden)
+            .background(Color.groupedBackground)
+        #else
+        self
+        #endif
+    }
+
+    /// A row in a list of choices (a printer, a folder), tapped as a whole. In a Mac
+    /// grouped form a button draws as a bordered push button; a choice is a plain row.
+    func choiceRow() -> some View {
+        #if os(macOS)
+        buttonStyle(.plain)
+        #else
         self
         #endif
     }

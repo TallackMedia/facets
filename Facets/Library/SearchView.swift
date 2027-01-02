@@ -26,6 +26,7 @@ struct SearchView: View {
                 }
                 .zoomSource(id: item.url, in: zoom)
             }
+            .groupedPage()
             .overlay {
                 if query.isEmpty {
                     ContentUnavailableView("Search Your Library", systemImage: Symbol.search, description: Text("Find STL, 3MF and OBJ files by name, in every folder."))

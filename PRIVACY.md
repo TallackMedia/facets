@@ -10,8 +10,8 @@ Facets is a free, open-source viewer for STL, 3MF and OBJ files on iPhone, iPad 
 - **Settings and recents.** Your preferences, recent files and thumbnails are stored on your device (thumbnails for your library may also be kept in its iCloud Drive folder so your other devices can show them).
 - **Links.** The About screen links to this project on GitHub, which opens in your browser.
 
-Because nothing is collected, there is nothing to request, correct or delete. You can check all of this yourself: the source code is at [github.com/Tallack-Media-Corp/facets](https://github.com/Tallack-Media-Corp/facets).
+Because nothing is collected, there is nothing to request, correct or delete. You can check all of this yourself: the source code is at [github.com/TallackMedia/facets](https://github.com/TallackMedia/facets).
 
-Questions: open an issue at [github.com/Tallack-Media-Corp/facets/issues](https://github.com/Tallack-Media-Corp/facets/issues).
+Questions: open an issue at [github.com/TallackMedia/facets/issues](https://github.com/TallackMedia/facets/issues).
 
 Last updated 4 October 2026.

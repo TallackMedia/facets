@@ -2028,7 +2028,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lege fest, wie die Bibliothek angezeigt und sortiert wird. Lege den Finger auf ein Modell, um es umzubenennen, zu bewegen oder zu teilen."
+            "value": "Lege fest, wie die Bibliothek angezeigt und sortiert wird. Lege den Finger auf ein Modell, um es umzubenennen, zu verschieben oder zu teilen."
           }
         },
         "es": {
@@ -2700,7 +2700,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bewegen fehlgeschlagen"
+            "value": "Verschieben fehlgeschlagen"
           }
         },
         "es": {
@@ -4886,6 +4886,64 @@
         }
       }
     },
+    "Front view": {
+      "comment": "VoiceOver action on a 3D model",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ansicht von vorne"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista frontal"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vue de face"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正面から表示"
+          }
+        }
+      }
+    },
+    "General": {
+      "comment": "Mac Settings tab: general options",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allgemein"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "General"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Général"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一般"
+          }
+        }
+      }
+    },
     "Gestures": {
       "localizations": {
         "de": {
@@ -5561,6 +5619,35 @@
         }
       }
     },
+    "Isometric view": {
+      "comment": "VoiceOver action on a 3D model",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isometrische Ansicht"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista isométrica"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vue isométrique"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等角で表示"
+          }
+        }
+      }
+    },
     "It can't be restored after this.": {
       "localizations": {
         "de": {
@@ -5645,6 +5732,34 @@
         }
       }
     },
+    "It holds instructions for the printer, not a 3D model. Open the project or model it was made from instead.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sie enthält Anweisungen für den Drucker, kein 3D-Modell. Öffne stattdessen das Projekt oder Modell, aus dem sie erstellt wurde."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contiene instrucciones para la impresora, no un modelo 3D. Abre en su lugar el proyecto o el modelo con el que se creó."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il contient des instructions pour l'imprimante, pas un modèle 3D. Ouvrez plutôt le projet ou le modèle dont il est issu."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プリンタへの指示が入っており、3Dモデルは含まれていません。元のプロジェクトまたはモデルを開いてください。"
+          }
+        }
+      }
+    },
     "It may be damaged or only partly downloaded, or use a part of the format Facets doesn't read yet. Try downloading it again, or open it in your slicer.": {
       "localizations": {
         "de": {
@@ -5678,7 +5793,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sie wurde bewegt, umbenannt oder gelöscht, oder Facets hat keinen Zugriff mehr darauf."
+            "value": "Sie wurde verschoben, umbenannt oder gelöscht, oder Facets hat keinen Zugriff mehr darauf."
           }
         },
         "es": {
@@ -6265,6 +6380,62 @@
         }
       }
     },
+    "Missed the model.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modell verfehlt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No has tocado el modelo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le modèle n'a pas été touché."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルから外れました。"
+          }
+        }
+      }
+    },
+    "Missed the model. Aim for its surface.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modell verfehlt. Ziele auf seine Oberfläche."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No has tocado el modelo. Apunta a su superficie."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le modèle n'a pas été touché. Visez sa surface."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルから外れました。表面を狙ってください。"
+          }
+        }
+      }
+    },
     "Model": {
       "localizations": {
         "de": {
@@ -6494,7 +6665,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "„%@“ bewegen"
+            "value": "„%@“ verschieben"
           }
         },
         "es": {
@@ -6550,7 +6721,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bewegt oder gelöscht"
+            "value": "Verschoben oder gelöscht"
           }
         },
         "es": {
@@ -6578,7 +6749,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bewegen …"
+            "value": "Verschieben …"
           }
         },
         "es": {
@@ -9818,7 +9989,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der Ordner wurde bewegt oder gelöscht, oder Facets hat keinen Zugriff mehr darauf."
+            "value": "Der Ordner wurde verschoben oder gelöscht, oder Facets hat keinen Zugriff mehr darauf."
           }
         },
         "es": {
@@ -9846,7 +10017,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der Ordner wurde bewegt oder gelöscht, oder Facets hat keinen Zugriff mehr darauf. Füge ihn erneut hinzu."
+            "value": "Der Ordner wurde verschoben oder gelöscht, oder Facets hat keinen Zugriff mehr darauf. Füge ihn erneut hinzu."
           }
         },
         "es": {
@@ -10065,6 +10236,34 @@
         }
       }
     },
+    "This File Is Already Sliced": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Datei ist bereits geslict"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este archivo ya está laminado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce fichier est déjà tranché"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このファイルはスライス済みです"
+          }
+        }
+      }
+    },
     "This File Is Empty": {
       "localizations": {
         "de": {
@@ -10261,6 +10460,64 @@
         }
       }
     },
+    "Tilt down": {
+      "comment": "VoiceOver action on a 3D model",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach unten neigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inclinar hacia abajo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incliner vers le bas"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下に傾ける"
+          }
+        }
+      }
+    },
+    "Tilt up": {
+      "comment": "VoiceOver action on a 3D model",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach oben neigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inclinar hacia arriba"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incliner vers le haut"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上に傾ける"
+          }
+        }
+      }
+    },
     "Tip": {
       "localizations": {
         "de": {
@@ -10406,7 +10663,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Um die Bibliothek auf deinen Geräten zu teilen, melde dich bei iCloud an und aktiviere iCloud Drive für Facets. Die Modelle hier werden dann in iCloud Drive bewegt."
+            "value": "Um die Bibliothek auf deinen Geräten zu teilen, melde dich bei iCloud an und aktiviere iCloud Drive für Facets. Die Modelle hier werden dann in iCloud Drive verschoben."
           }
         },
         "es": {
@@ -10679,6 +10936,35 @@
         }
       }
     },
+    "Top view": {
+      "comment": "VoiceOver action on a 3D model",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ansicht von oben"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista superior"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vue de dessus"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上から表示"
+          }
+        }
+      }
+    },
     "Touch the model again and lift your finger on the second point.": {
       "localizations": {
         "de": {
@@ -10759,6 +11045,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "モデルに直接触れ、1つ目の点の位置で指を離します。点は近くの角にスナップします。"
+          }
+        }
+      }
+    },
+    "Touch the model directly to pick a point.": {
+      "comment": "VoiceOver hint on a 3D model while a tool is open",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Berühre das Modell direkt, um einen Punkt auszuwählen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca el modelo directamente para elegir un punto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touchez directement le modèle pour choisir un point."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルに直接触れて点を選択します。"
           }
         }
       }
@@ -10927,6 +11242,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "ヒントをオフにする"
+          }
+        }
+      }
+    },
+    "Turn left": {
+      "comment": "VoiceOver action on a 3D model",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach links drehen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Girar a la izquierda"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tourner à gauche"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左に回転"
+          }
+        }
+      }
+    },
+    "Turn right": {
+      "comment": "VoiceOver action on a 3D model",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach rechts drehen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Girar a la derecha"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tourner à droite"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右に回転"
           }
         }
       }
@@ -11648,30 +12021,30 @@
         }
       }
     },
-    "github.com/Tallack-Media-Corp/facets": {
+    "github.com/TallackMedia/facets": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "github.com/Tallack-Media-Corp/facets"
+            "value": "github.com/TallackMedia/facets"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "github.com/Tallack-Media-Corp/facets"
+            "value": "github.com/TallackMedia/facets"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "github.com/Tallack-Media-Corp/facets"
+            "value": "github.com/TallackMedia/facets"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "github.com/Tallack-Media-Corp/facets"
+            "value": "github.com/TallackMedia/facets"
           }
         }
       }

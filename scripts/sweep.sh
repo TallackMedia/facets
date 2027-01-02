@@ -4,12 +4,15 @@
 # appearance (.build/sweep/<platform>-<appearance>.png). Look at every sheet before a
 # build goes out (docs/consistency.md).
 #
-#   scripts/sweep.sh [iphone] [ipad] [mac]     (default: all three)
+#   scripts/sweep.sh [iphone] [ipad] [mac] [duo]     (default: the first three)
+#   duo: iPhone Duo's outer screen, closed, as it boots. simctl can't move the hinge: for
+#   the inner screen, boot "Facets Duo", open or half open it with the
+#   simulator tool, then SWEEP_DISPLAY=3 scripts/sweep.sh duo.
 #   SWEEP_ONLY=<regex>   only screens whose name matches, e.g. SWEEP_ONLY='^library$'
 #   SWEEP_WAIT=<seconds> settle time per screen (default 5)
 #
 # Builds once per platform into .build/DerivedData. Simulators: "Facets Shots iPhone"
-# and "Facets Shots iPad", shut down at the end if this script booted them. The Mac
+# "Facets Shots iPad" and "Facets Duo", shut down at the end if this script booted them. The Mac
 # app runs in the background with FACETS_BACKGROUND=1 and is captured by window id,
 # so it never takes focus; the Mac part refuses if any other Facets is running (the
 # debug build shares the real app's bundle id, preferences and library). On the Mac
@@ -63,14 +66,15 @@ failed=()
 # Screens: "name|SETTING=value ...", using the app's DEBUG launch settings (listed in
 # FacetsApp.swift). On a simulator the first library screen puts the sample in an
 # empty library, so the library, Search and Move have a model to show. Tips stay
-# off (FACETS_TIPS=0) except on the tip screens, which show the next tip of the
-# tour not yet seen on that device.
+# off (FACETS_TIPS=0) except on the tip screens, which reset the tour on a simulator
+# (FACETS_TIPS=reset) so they show its first tip. Move runs before Browse: Browse
+# saves its section, and the next launch could still open on it.
 viewer="FACETS_OPEN=sample FACETS_TIPS=0"
 ios_screens=(
     "library|FACETS_TAB=library FACETS_SAMPLE=library FACETS_TIPS=0"
-    "library-tip|FACETS_TAB=library"
-    "browse|FACETS_TAB=browse FACETS_TIPS=0"
+    "library-tip|FACETS_TAB=library FACETS_TIPS=reset"
     "move-sheet|FACETS_TAB=library FACETS_SAMPLE=library FACETS_SHEET=move FACETS_TIPS=0"
+    "browse|FACETS_TAB=browse FACETS_TIPS=0"
     "recents|FACETS_TAB=recents FACETS_TIPS=0"
     "search|FACETS_TAB=search FACETS_TIPS=0"
     "settings|FACETS_TAB=settings FACETS_TIPS=0"
@@ -79,8 +83,8 @@ ios_screens=(
     "settings-about|FACETS_TAB=settings FACETS_PAGE=about FACETS_TIPS=0"
     "viewer|$viewer FACETS_BED=bambu-a1"
     "viewer-no-printer|$viewer FACETS_BED=none"
-    "viewer-too-small|$viewer FACETS_BED=bambu-a1mini"
-    "viewer-tip|FACETS_OPEN=sample FACETS_BED=bambu-a1"
+    "viewer-small-printer|$viewer FACETS_BED=bambu-a1mini"
+    "viewer-tip|FACETS_OPEN=sample FACETS_BED=bambu-a1 FACETS_TIPS=reset"
     "viewer-info|$viewer FACETS_BED=bambu-a1 FACETS_INFO=1"
     "viewer-measure|$viewer FACETS_BED=bambu-a1 FACETS_TOOL=measure"
     "viewer-lay-flat|$viewer FACETS_BED=bambu-a1 FACETS_TOOL=layFlat"
@@ -113,7 +117,7 @@ mac_screens=(
 )
 
 mkdir -p "$TOOLS"
-for tool in contact-sheet window-ids; do
+for tool in contact-sheet window-ids capture-app; do
     [[ "$TOOLS/$tool" -nt scripts/sweep/$tool.swift ]] || swiftc -O -o "$TOOLS/$tool" scripts/sweep/$tool.swift
 done
 
@@ -131,7 +135,7 @@ sheet() { # platform appearance columns
 }
 
 xcodegen generate --quiet
-if (( ${platforms[(Ie)iphone]} || ${platforms[(Ie)ipad]} )); then
+if (( ${platforms[(Ie)iphone]} || ${platforms[(Ie)ipad]} || ${platforms[(Ie)duo]} )); then
     echo "Building for the simulator..."
     xcodebuild -project Facets.xcodeproj -scheme Facets -destination "generic/platform=iOS Simulator" \
         -derivedDataPath .build/DerivedData build -quiet 2>&1 | grep -v appintentsmetadataprocessor || true
@@ -171,7 +175,9 @@ sweep_sim() { # platform simulator-name columns
         if (( ${booted[(Ie)$udid]} )); then shutdown_sim "$udid"; fi
         return 1
     fi
-    local appearance n entry screen settings setting vars
+    local appearance n entry screen settings setting vars display=()
+    # The Duo has two screens, so a capture must name one.
+    [[ $platform != duo ]] || display=(--display=${SWEEP_DISPLAY:-1})
     for appearance in $appearances; do
         limit xcrun simctl ui "$udid" appearance "$appearance"
         fresh "$platform" "$appearance"
@@ -186,7 +192,7 @@ sweep_sim() { # platform simulator-name columns
             for setting in ${=settings}; do vars+=("SIMCTL_CHILD_$setting"); done
             limit env $vars xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE" >/dev/null
             sleep "$WAIT"
-            limit xcrun simctl io "$udid" screenshot "$OUT/$platform/$appearance/$(printf %02d $n)-$screen.png" >/dev/null 2>&1
+            limit xcrun simctl io "$udid" screenshot $display "$OUT/$platform/$appearance/$(printf %02d $n)-$screen.png" >/dev/null 2>&1
             echo "$platform $appearance $screen"
         done
         limit xcrun simctl terminate "$udid" "$BUNDLE" 2>/dev/null || true
@@ -222,21 +228,29 @@ sweep_mac() {
             mac_pid=$(pgrep -n -f "$app/Contents/MacOS/Facets" || true)
             if [[ -z "$mac_pid" ]]; then echo "mac $appearance $screen: the app didn't start" >&2; continue; fi
             # The window the screen is about: the model's for viewer screens (titled
-            # by the sample's name), otherwise the front one (Settings opens last,
-            # library screens have only the library window).
+            # by the sample's name), otherwise the front one (library
+            # screens have only the library window). Settings screens: not the library's.
             windows=("${(@f)$("$TOOLS/window-ids" "$mac_pid")}")
             id=${windows[1]%%$'\t'*}
             if [[ "$screen" == viewer* ]]; then
                 for window in $windows; do
                     if [[ "${window#*$'\t'}" == 3DBenchy ]]; then id=${window%%$'\t'*}; break; fi
                 done
+            elif [[ "$screen" == settings* ]]; then
+                id=""
+                for window in $windows; do
+                    if [[ -n "${window#*$'\t'}" && "${window#*$'\t'}" != Library ]]; then id=${window%%$'\t'*}; break; fi
+                done
             fi
             if [[ -z "$id" ]]; then
                 echo "mac $appearance $screen: no window found" >&2
             elif screencapture -l "$id" -x -o "$OUT/mac/$appearance/$(printf %02d $n)-$screen.png"; then
                 echo "mac $appearance $screen"
+            elif [[ -n "${windows[2]}" ]] && "$TOOLS/capture-app" "$mac_pid" "${windows[2]%%$'\t'*}" "$OUT/mac/$appearance/$(printf %02d $n)-$screen.png"; then
+                # The front window was a sheet: the window under it, sheet included.
+                echo "mac $appearance $screen (with its sheet)"
             else
-                echo "mac $appearance $screen: window $id couldn't be captured (on another Space?)" >&2
+                echo "mac $appearance $screen: window $id couldn't be captured (on another Space? A sheet needs Screen Recording permission for capture-app, from the app running this script)" >&2
             fi
             # Only the copy this script started.
             kill "$mac_pid" 2>/dev/null || true
@@ -251,8 +265,9 @@ for platform in $platforms; do
     case $platform in
         iphone) sweep_sim iphone "Facets Shots iPhone" 6 || failed+=(iphone) ;;
         ipad) sweep_sim ipad "Facets Shots iPad" 4 || failed+=(ipad) ;;
+        duo) sweep_sim duo "Facets Duo" 5 || failed+=(duo) ;;
         mac) sweep_mac || failed+=(mac) ;;
-        *) echo "Unknown platform \"$platform\" (iphone, ipad or mac)." >&2; exit 2 ;;
+        *) echo "Unknown platform \"$platform\" (iphone, ipad, duo or mac)." >&2; exit 2 ;;
     esac
 done
 df -h / | tail -1

@@ -13,7 +13,7 @@ struct RecentsView: View {
             List {
                 ForEach(recents.entries) { entry in
                     Button {
-                        open(entry)
+                        Task { await open(entry) }
                     } label: {
                         RecentRow(entry: entry)
                     }
@@ -26,6 +26,7 @@ struct RecentsView: View {
                     }
                 }
             }
+            .groupedPage()
             .overlay {
                 if recents.entries.isEmpty {
                     ContentUnavailableView("No Recent Models", systemImage: Symbol.noRecents, description: Text("Models you open, here or from other apps, appear here."))
@@ -33,7 +34,7 @@ struct RecentsView: View {
             }
             .navigationTitle("Recents")
             // Files deleted or gone since last time drop out, rather than piling up.
-            .task { await recents.pruneMissing() }
+            .task { if await library.settle() { await recents.pruneMissing() } }
             .toolbar {
                 if !recents.entries.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -55,7 +56,8 @@ struct RecentsView: View {
         }
     }
 
-    private func open(_ entry: RecentsStore.Entry) {
+    private func open(_ entry: RecentsStore.Entry) async {
+        if !entry.isExternal { await library.settle() }
         guard let url = recents.resolve(entry), recents.isAvailable(entry) else {
             missing = entry
             return
@@ -66,6 +68,7 @@ struct RecentsView: View {
 
 private struct RecentRow: View {
     let entry: RecentsStore.Entry
+    @Environment(FileLibrary.self) private var library
     @State private var state: RecentsStore.FileState?
     private var isAvailable: Bool { state?.isAvailable ?? true }
 
@@ -102,6 +105,8 @@ private struct RecentRow: View {
         }
         .accessibilityHint(isAvailable ? "Opens the model" : "Offers to remove it from Recents")
         .task(id: entry) {
+            // Until then, every library file looks deleted.
+            if !entry.isExternal { await library.settle() }
             let entry = entry
             state = await Task.detached(priority: .userInitiated) { RecentsStore.fileState(for: entry) }.value
         }

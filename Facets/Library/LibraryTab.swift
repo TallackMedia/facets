@@ -105,6 +105,7 @@ struct LibrarySectionPicker: View {
         .onChange(of: section) { if section == .browse { BrowseTip().invalidate(reason: .actionPerformed) } }
         .labelsHidden()
         .frame(maxWidth: Size.segmentedMaxWidth)
+        .clearOfFold()
         .frame(maxWidth: .infinity)
     }
 }
