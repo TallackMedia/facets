@@ -399,6 +399,7 @@ targets:
       - path: Facets/Library/ICloudFile.swift
       - path: Facets/Library/CoordinatedRead.swift
       - path: Facets/Library/ReceivedFile.swift
+      - path: Facets/Library/CardAbsence.swift
       - path: Facets/Library/ThumbnailStore.swift
       - path: Facets/UI/Platform.swift
       - path: Facets/UI/Format.swift

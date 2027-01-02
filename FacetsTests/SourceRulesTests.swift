@@ -216,6 +216,24 @@ enum RepoSources {
         #expect(text.contains(/\.libraryDraggable\(item\)\s*\.libraryCardMenu\(item\)/))
     }
 
+    /// A card's place empties for its drag and always fills again, whatever order the
+    /// system reports the drag in.
+    @Test func draggedCardsComeBack() throws {
+        var absence = CardAbsence<Int>()
+        absence.begin(1)
+        #expect(absence.drag == 1)
+        absence.end(1)
+        absence.begin(1)
+        #expect(absence.drag == nil)
+        absence.begin(2)
+        absence.end(1)
+        #expect(absence.drag == 2)
+        absence.end(2)
+        #expect(absence.drag == nil)
+        let text = try String(contentsOf: RepoSources.root.appending(path: "Facets/UI/ModelTypes.swift"), encoding: .utf8)
+        #expect(text.contains("Task.sleep(for: Motion.dragLimit)"))
+    }
+
     /// The text from a `.sheet(` or `.popover(` to the end of its content closure.
     static func presentedContent(in text: String) -> [(line: Int, text: Substring)] {
         var found: [(line: Int, text: Substring)] = []

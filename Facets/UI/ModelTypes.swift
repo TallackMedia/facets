@@ -164,7 +164,7 @@ private struct CardDrag: ViewModifier {
     let item: LibraryItem
     /// The card's width: the same size finds the picture the card already shows.
     @State private var width = Size.gridCardMin
-    @State private var isDragged = false
+    @State private var absence = CardAbsence<DragSession.ID>()
     @Environment(ViewerSettings.self) private var settings
 
     func body(content: Content) -> some View {
@@ -172,34 +172,46 @@ private struct CardDrag: ViewModifier {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             // The card's place is empty until the drag ends. Left to the system, it
             // stays full, or empties and fills again mid-drag when a menu was open.
-            .opacity(isDragged ? 0 : 1)
+            .opacity(absence.drag == nil ? 1 : 0)
             // Pressed again just after a drop, the card lifts without its menu: only its
             // picture then, or the whole card shows in a square-cornered box.
             .contentShape(.dragPreview, CardPicture())
             .draggable(LibraryDragItem(url: item.url)) { LiftedCard(item: item, width: width, settings: settings) }
-            .modifier(DragProgress(url: item.url, isDragged: $isDragged))
+            .modifier(DragProgress(url: item.url, absence: $absence))
     }
 }
 
 private struct DragProgress: ViewModifier {
     let url: URL
-    @Binding var isDragged: Bool
+    @Binding var absence: CardAbsence<DragSession.ID>
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         if #available(iOS 27, *) {
-            content.onDragSessionUpdated { session in
-                switch session.phase {
-                case .initial, .active:
-                    LibraryDrag.source = url
-                    if !isDragged { isDragged = true }
-                default:
-                    if isDragged { withAnimation(Motion.animation(Motion.standard, reduceMotion: reduceMotion)) { isDragged = false } }
+            content
+                .onDragSessionUpdated { session in
+                    switch session.phase {
+                    case .initial, .active:
+                        LibraryDrag.source = url
+                        absence.begin(session.id)
+                    default:
+                        end(session.id)
+                    }
                 }
-            }
+                // A card once stayed invisible after its drag, so its place fills again
+                // after a while even if the drag's end never arrives.
+                .task(id: absence.drag) {
+                    guard let drag = absence.drag else { return }
+                    try? await Task.sleep(for: Motion.dragLimit)
+                    if !Task.isCancelled { end(drag) }
+                }
         } else {
             content
         }
+    }
+
+    private func end(_ drag: DragSession.ID) {
+        withAnimation(Motion.animation(Motion.standard, reduceMotion: reduceMotion)) { absence.end(drag) }
     }
 }
 

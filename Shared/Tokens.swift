@@ -173,6 +173,8 @@ enum Motion {
     static let alreadyBestShown = Duration.seconds(2.5)
     /// A tool's "Missed the model." after a tap on empty space.
     static let missShown = Duration.seconds(2.5)
+    /// A dragged card's place fills again after this long, if the drag's end never arrives.
+    static let dragLimit = Duration.seconds(30)
 
     /// The tool panel's small shake at a tap that missed: each place it swings to, in points.
     static let shake: [CGFloat] = [-8, 7, -5, 3, 0]
