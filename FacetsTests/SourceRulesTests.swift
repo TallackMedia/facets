@@ -71,18 +71,13 @@ enum RepoSources {
         return found
     }
 
-    /// An empty page laid over a List has the List's background; one in its place needs
-    /// its own, or it's white beside the grey pages (an empty folder, 31 Dec, iPad).
+    /// A page that can be empty sets its own background: iOS drops an empty List's, so it's
+    /// white beside the grey pages (an empty folder, 31 Dec; Search and Recents, 1 Jan).
     @Test func emptyPagesHaveTheGroupedBackground() {
         let pages = RepoSources.files.filter { ($0.path.hasPrefix("Facets/Library/") || $0.path.hasPrefix("Facets/Settings/")) && $0.text.contains("ContentUnavailableView") }
-        #expect(!pages.isEmpty)
-        for page in pages where !page.text.contains(".background(Color.groupedBackground)") {
-            // Each one within a few lines of the overlay that holds it.
-            let lines = page.text.components(separatedBy: "\n")
-            for (i, line) in lines.enumerated() where line.contains("ContentUnavailableView") {
-                #expect(lines[max(0, i - 5)...i].contains { $0.contains(".overlay {") }, "\(page.path):\(i + 1)")
-            }
-        }
+        #expect(pages.count >= 5)
+        let bare = pages.filter { !$0.text.contains(".background(Color.groupedBackground)") && !$0.text.contains(".groupedPage()") }.map(\.path)
+        #expect(bare.isEmpty, "add .groupedPage() to the list: \(bare)")
     }
 
     /// The rules must actually read the code.

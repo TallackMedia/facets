@@ -26,6 +26,7 @@ struct RecentsView: View {
                     }
                 }
             }
+            .groupedPage()
             .overlay {
                 if recents.entries.isEmpty {
                     ContentUnavailableView("No Recent Models", systemImage: Symbol.noRecents, description: Text("Models you open, here or from other apps, appear here."))

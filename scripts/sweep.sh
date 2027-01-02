@@ -83,7 +83,7 @@ ios_screens=(
     "settings-about|FACETS_TAB=settings FACETS_PAGE=about FACETS_TIPS=0"
     "viewer|$viewer FACETS_BED=bambu-a1"
     "viewer-no-printer|$viewer FACETS_BED=none"
-    "viewer-too-small|$viewer FACETS_BED=bambu-a1mini"
+    "viewer-small-printer|$viewer FACETS_BED=bambu-a1mini"
     "viewer-tip|FACETS_OPEN=sample FACETS_BED=bambu-a1 FACETS_TIPS=reset"
     "viewer-info|$viewer FACETS_BED=bambu-a1 FACETS_INFO=1"
     "viewer-measure|$viewer FACETS_BED=bambu-a1 FACETS_TOOL=measure"
@@ -228,13 +228,18 @@ sweep_mac() {
             mac_pid=$(pgrep -n -f "$app/Contents/MacOS/Facets" || true)
             if [[ -z "$mac_pid" ]]; then echo "mac $appearance $screen: the app didn't start" >&2; continue; fi
             # The window the screen is about: the model's for viewer screens (titled
-            # by the sample's name), otherwise the front one (Settings opens last,
-            # library screens have only the library window).
+            # by the sample's name), otherwise the front one (library
+            # screens have only the library window). Settings screens: not the library's.
             windows=("${(@f)$("$TOOLS/window-ids" "$mac_pid")}")
             id=${windows[1]%%$'\t'*}
             if [[ "$screen" == viewer* ]]; then
                 for window in $windows; do
                     if [[ "${window#*$'\t'}" == 3DBenchy ]]; then id=${window%%$'\t'*}; break; fi
+                done
+            elif [[ "$screen" == settings* ]]; then
+                id=""
+                for window in $windows; do
+                    if [[ -n "${window#*$'\t'}" && "${window#*$'\t'}" != Library ]]; then id=${window%%$'\t'*}; break; fi
                 done
             fi
             if [[ -z "$id" ]]; then
